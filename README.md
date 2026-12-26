@@ -74,7 +74,7 @@ Bub's own model is the default. It is made for this job and nothing leaves your 
 | `bub model claude -p` | Claude Code |
 | `bub model mytool -p` | any command that takes a prompt and prints an answer |
 
-If the prompt does not go last, write `{prompt}` where it belongs. The choice is saved in `~/.bub-cli/model.conf`.
+You can also paste a command the way you would type it, such as `bub model claude -p "<prompt>" 2>/dev/null`. Warnings a tool prints never mix with its answer. If the prompt does not go last, write `{prompt}` where it belongs. The choice is saved in `~/.bub-cli/model.conf`.
 
 - The rules above apply to every command Bub runs, whichever model wrote it. They do not control what another tool does by itself, so use its read-only or no-tools option if it has one. Bub starts it in an empty folder.
 - Cloud tools get your request, file and folder names where you are, branch names, and the first line of a CSV file you name. Bub says so before you switch, and on every request.

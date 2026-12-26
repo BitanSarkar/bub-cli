@@ -10,13 +10,13 @@ def current():
     """('own' | 'ollama' | 'command', model name or command)"""
     try: l = next(x.strip() for x in open(CONF) if x.strip() and not x.startswith('#'))
     except (OSError, StopIteration): return 'own', OWN
-    kind, _, v = l.partition(':'); v = v.strip()
+    kind, _, v = l.partition(':'); v = plain(v) if kind == 'command' else v.strip()
     return (kind, v) if kind in ('ollama', 'command') and v else ('own', OWN)
 def save(kind, v=''):
     with open(CONF + '.tmp', 'w') as f: f.write("# Which model writes Bub's commands. One of:\n#   own\n#   ollama: qwen3:8b\n#   command: claude -p\n" + (f'{kind}: {v}' if v else 'own') + '\n')
     os.replace(CONF + '.tmp', CONF)
 def name():
-    k, v = current(); return "Bub's own model" if k == 'own' else f'{v} (Ollama)' if k == 'ollama' else v
+    k, v = current(); v = v.replace('--tools "" ', ''); return "Bub's own model" if k == 'own' else f'{v} (Ollama)' if k == 'ollama' else v
 def cloudy(kind=None, v=None):
     """True when requests may leave this Mac."""
     if kind is None: kind, v = current()
@@ -66,6 +66,11 @@ ASKED = re.compile(r"""(?ix)^(?:please\s+|can\ you\s+)?(?:
   (?P<which>(?:which|what)\s+(?:ai\s+)?model\s+(?:are\s+you|do\s+you|is\s+bub|does\s+bub|r\s+u)\b.*)
   |(?:change|switch|choose|pick|set)\s+(?:your|bub'?s|the\s+bub|my\s+bub)\s+(?:ai\s+)?(?:model|brain)(?:\s+(?:to|as)\s+(?P<to>.+))?
   |model(?:\s+(?P<m>.+))? )[?.!\s]*$""")
+def plain(v):
+    """A command as people type it, such as: claude -p "<prompt>" 2>/dev/null. Warnings are always kept out of the answer, so that part is not needed."""
+    v = re.sub(r'\s*(?:2>\s*/dev/null|2>&1)\s*$', '', v.strip()); v = re.sub(r'(["\']?)<(?:your )?(?:prompt|request|question)>\1', '{prompt}', v).strip()
+    v = re.sub(r'\s*\{prompt\}$', '', v)  # last is where it goes anyway
+    return 'claude --tools "" -p' if v == 'claude -p' else v  # Claude only has to write text here
 def parse(req):
     """None, ('which',), ('menu',) or ('set', kind, value)"""
     m = ASKED.match(req.strip())
@@ -75,6 +80,8 @@ def parse(req):
     if not v: return ('menu',)
     if re.fullmatch(r"(?i)(own|default|bub|bub'?s own( model)?|your own( model)?|bub-cli)", v): return ('set', 'own', '')
     if v.lower().startswith('ollama:'): return ('set', 'ollama', v[7:].strip())
+    v = plain(v)
+    if not v: return ('menu',)
     first = v.split()[0]; known = next((c for t, c, _ in KNOWN if t == v.lower()), None)
     if known: return ('set', 'command', known)
     if len(v.split()) == 1 and (v in local_models() or ':' in v or not shutil.which(first)): return ('set', 'ollama', v)
