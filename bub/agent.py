@@ -1,0 +1,243 @@
+"""Bub: looks things up alone, asks when unsure, waits for your yes before changing anything."""
+import json, os, re, shlex, subprocess, sys, threading, time
+import engine, names, preview, scope
+R, G, Y, D, B, C, X = '\033[31m', '\033[32m', '\033[33m', '\033[2m', '\033[1m', '\033[36m', '\033[0m'
+MOST_QUESTIONS, MOST_LINES = 2, 200
+
+def say(t=''): print(t, flush=True)
+def read(prompt):
+    try: return input(prompt).strip()
+    except EOFError: return ''
+
+def choose(question, options):
+    """A numbered list. Returns the option, your own words, or None to stop."""
+    say(f'{Y}\u25cf {question}{X}')
+    for i, o in enumerate(options, 1): say(f'  {B}{i}{X}. {o}')
+    say(f'  {D}{"Type a number, or say it in your own words" if options else "Type your answer"}. Enter alone stops.{X}')
+    a = read('> ')
+    if not a: return None
+    if a.isdigit(): return options[int(a) - 1] if 1 <= int(a) <= len(options) else None
+    return a
+
+# ---- the whole Mac, not just the folder you are in
+WHOLE = re.compile(r"(?i)\s*\b(?:(?:on|in|across|of|from|over|inside)\s+)?(?:(?:all (?:of )?)?(?:my|the|this)\s+(?:(?:whole|entire|complete|full)\s+)?|whole\s+|entire\s+)(?:mac(?:book)?(?: (?:air|pro|mini))?|computer|laptop|machine|disk|drive|hard drive|system)\b(?!\s+(?:settings|preferences|address))|\s*\beverywhere\b")
+BIG = re.compile(r'(?i)\b(biggest|largest|heaviest|huge|big|large|most space|taking up|takes up|hogging|eating)\b')
+KIND = dict(video='mov mp4 mkv m4v avi', movie='mov mp4 mkv m4v avi', photo='jpg jpeg png heic', picture='jpg jpeg png heic', image='jpg jpeg png heic', pdf='pdf', zip='zip', installer='dmg pkg', song='mp3 m4a wav flac', music='mp3 m4a wav flac')
+DATA = '/System/Volumes/Data'
+def whole(req):
+    """A ready command for "biggest files on my mac". Real space used, each file once."""
+    if not WHOLE.search(req) or not BIG.search(req): return None
+    low = WHOLE.sub(' ', req).lower()
+    if not re.search(r'\b(files?|folders?|director\w+|space|storage|things?|stuff|' + '|'.join(k + 's?' for k in KIND) + r')\b', low) or re.search(r'\b(free|left|older|newer|modified|last|since|named|called|containing|memory|ram|cpu|and then|delete|move|remove|except|not)\b|\.\w', low): return None
+    m = re.search(r'\b(\d{1,3})\b(?!\s*[kmg]b)', low); n = int(m[1]) if m else 10
+    unit = re.search(r'\bin (kb|mb|gb)\b', low); size = re.search(r'\b(?:over|above|bigger than|larger than|more than) (\d+)\s*([mg])b?\b', low)
+    if unit: k, u, d = dict(kb=(1000, 'KB', 0), mb=(1000000, 'MB', 1), gb=(1000000000, 'GB', 2))[unit[1]]; out = f'printf "%.{d}f {u}  %s\\n", b/{k}, $0'
+    else: out = 'printf (b>=1e9 ? "%.1f GB  %s\\n" : "%.0f MB  %s\\n"), (b>=1e9 ? b/1e9 : b/1e6), $0'
+    if re.search(r'\b(folders?|director\w+)\b', low): return f"du -xk -d 6 {DATA} | sort -rn | head -n 3000 | awk '{{s=$1*1024; sub(/^[0-9]+[ \\t]+/, \"\"); sub(\"^{DATA}\", \"\"); p=$0; sub(/\\/[^\\/]*$/, \"\", p); if (!(p in top)) top[p]=s; z[NR]=s; f[NR]=$0}} END {{for (i=1; i<=NR && c<{n}; i++) if (top[f[i]] < z[i]*0.7) {{c++; b=z[i]; $0=f[i]; {out}}}}}'"
+    kind = next((v.split() for k, v in KIND.items() if re.search(rf'\b{k}s?\b', low)), None)
+    pick = (" \\( " + ' -o '.join(f"-iname '*.{x}'" for x in kind) + " \\)" if kind else '') + (f' -size +{size[1]}{size[2].upper()}' if size else '' if kind else ' -size +20M')
+    return f"find -x {DATA} -type f{pick} -exec stat -f '%b %N' {{}} + | sort -rn | head -n {n} | awk '{{b=$1*512; sub(/^[0-9]+ /, \"\"); sub(\"^{DATA}\", \"\"); {out}}}'"
+def widen(cmd, req):
+    """A search meant for the whole Mac must not stay in the current folder."""
+    if not WHOLE.search(req): return cmd
+    return re.sub(r'^find (?:-x )?(?:\.|~/?|/|\$HOME)(?= |$)', f'find -x {DATA}', cmd)
+
+# ---- which model writes the commands
+def model(want):
+    if want[0] == 'which': say(f'{G}\u25cf I am using {engine.name()}.{X} {D}To change it: bub change your model{X}'); return 12
+    if want[0] == 'menu':
+        opts = engine.choices(); say(f'{D}Now: {engine.name()}{X}')
+        a = choose('Which model should write my commands?', [o[0] for o in opts])
+        if not a: return 12
+        got = next((o for o in opts if o[0] == a), None); want = ('set', got[1], got[2]) if got else engine.parse('model ' + a)
+    _, kind, v = want
+    if kind == 'ollama' and v not in engine.local_models() and v.removesuffix(':latest') not in engine.local_models():
+        say(f'{Y}\u25cf {v} is not on this Mac yet.{X} Download it first with:  ollama pull {v}'); return 12
+    if kind == 'command':
+        if not re.fullmatch(r'[^|;&<>`$\n]+', v): say(f'{R}\u25cf Give me one plain command, like:  bub model claude -p{X}'); return 12
+        if not engine.shutil.which(v.split()[0]): say(f'{Y}\u25cf {v.split()[0]} is not installed on this Mac.{X}'); return 12
+    if engine.cloudy(kind, v):
+        say(f'{Y}\u25cf This can send things off your Mac:{X} your request, the names of files and folders where you are, your branch names, and the first line of a CSV you name.\n  {D}It may also cost money or count towards your plan. My rules decide what I run, but not what that tool does by itself.{X}')
+        if confirm("change", None) != 'run': say('Nothing was changed.'); return 12
+    engine.save(kind, v); say(f'{G}\u25cf Now using {engine.name()}.{X}' + ('' if kind == 'own' else f' {D}To go back: bub model own{X}')); return 12
+
+# ---- when to ask
+CLEAN = re.compile(r"(?i)^(?:please |can you |could you |help me )*(?:clean(?: ?up| out)?|tidy(?: up)?|organi[sz]e|sort out|declutter|clear(?: up| out)?|free up(?: some| more)?(?: disk)? ?(?:space|storage)?|make (?:some )?(?:space|room))\b\s*(?:in |on |of |up |out )?(?:my |the |this )?(downloads|desktop|documents|mac(?:book)?|computer|laptop|disk|folder|here)?(?: folder)?[?.! ]*$")
+def vague(req):
+    m = CLEAN.match(req)
+    if not m: return None
+    p = (m[1] or 'mac').lower()
+    if p in ('mac', 'macbook', 'computer', 'laptop', 'disk'):
+        return 'What should I start with? These only look, nothing is deleted.', ['show the biggest files on my mac', 'find old installers in downloads', 'show the size of my trash', 'show the biggest folders on my mac']
+    at = 'here' if p in ('here', 'folder') else f'in {p}'
+    return f'What should I look for {at}? Nothing is deleted yet.', [f'find all dmg and pkg files {at}', f'show files {at} not opened for 30 days', f'show the 10 biggest files {at}', f'count the files {at} by file type']
+
+INDEX = re.compile(r"(?i)^(?:please |can you )*(?:(?:update|refresh|rebuild|redo|renew)\s+(?:your|the|bub'?s|my)?\s*index\b|re-?index\b|index (?:my|this|the) (?:mac|system|computer|laptop)|(?:when|how old)\b.*\b(?:your|the) index\b|index status)")
+NOT_MINE = [(r"^(?:please |can you )*(?:write|draft|compose)\b.*\b(essay|poem|story|email|letter|blog|song|speech|article)\b|^(?:tell me|say) (?:a |me a )?(joke|story)|\b(capital of|president of|meaning of life|weather|cricket score)\b", "I only do terminal work on this Mac, so I can't help with that one."),
+            (r"\b(?:add|take|increase|decrease|reduce|raise|cut|multiply)\b.*\d+ ?(?:%|percent)|\b(?:pivot table|vlookup)\b", "That is spreadsheet work, and I would not trust myself with your numbers. Numbers or Excel is the right tool.")]
+def not_mine(req): return next((t for rx, t in NOT_MINE if re.search(rx, req, re.I)), None)
+
+BANNED = [(r"\b(?:delete|erase|wipe|remove|trash|destroy|nuke|format|empty|clear)\b(?!.*\b(?:cache|history|logs?|trash|named|called|\w+\.\w+)\b).*?\b(?:(?:my |the |this )?(?:whole |entire )(?:home(?: folder| directory)?|mac(?:book)?|computer|laptop|disk|drive|hard drive|system|library|documents|desktop|downloads)|(?:my|the) (?:home (?:folder|directory)|hard drive|mac(?:book)?|system folder|library folder)|everything (?:on|in) (?:my |the |this )?(?:mac(?:book)?|computer|laptop|disk|drive|home(?: folder| directory)?))\s*[.!?]*$", "it would delete your home folder, a main folder or your disk", "Tell me the exact files or folder you want gone."),
+          (r"\b(?:turn|switch|shut) ?off\b.*\b(?:gatekeeper|sip|system integrity|firewall|filevault|xprotect)\b|\b(?:disable|deactivate|remove|bypass)\b.*\b(?:gatekeeper|sip|system integrity|firewall|filevault|xprotect)\b", "it turns off a Mac security feature", "If you are sure, change it yourself in System Settings."),
+          (r"\b(?:show|read|print|give|tell|find|get|see|copy|display|what'?s?(?: is)?)\b.*\b(?:(?:saved |wifi |wi-fi |my |chrome |safari )passwords?|private key|secret key|keychain)\b(?!.*(?:\bfiles?\b|\.\w+|expire))", "it reads passwords or private keys", "Open the Passwords app instead.")]
+def banned(req): return next(((w, i) for rx, w, i in BANNED if re.search(rx, req, re.I)), None)
+
+def answers(req, question, ctx, chat):
+    """Real choices for a question, or none when only you can know the answer."""
+    q = question.lower()
+    if re.search(r'\bwhich (?:file|folder|director\w+|one|item)|what (?:file|folder)\b', q):
+        want = os.path.isdir if re.search(r'folder|director', q) else os.path.isfile
+        try: got = sorted((x for x in os.listdir('.') if not x.startswith('.') and want(x)), key=lambda x: -os.path.getmtime(x))
+        except OSError: got = []
+        if got: return got[:6]
+    if re.search(r'\b(?:new )?name\b|\bcalled\b|what (?:text|message|word|number|port|url|address)|how (?:many|long|much)', q): return []
+    return options(req, question, ctx, chat)
+
+def options(req, question, ctx, chat):
+    """Turns "which one?" into real choices, as complete requests."""
+    sysm = """You help someone use the macOS terminal. Their request was unclear. Give 2 to 4 clearly different, specific versions of the request that they may have meant, as short plain sentences starting with a verb. Use only real folder and file names from the list. Put the safest first. Never invent names."""
+    try: got = chat(sysm, f'{ctx}\n\nRequest: {req}\nUnclear: {question}', dict(type='array', items=dict(type='string'), minItems=2, maxItems=4), n=160)
+    except Exception: return []
+    return [x for x in dict.fromkeys(g.strip().rstrip('.') for g in got) if 5 < len(x) < 120 and x.lower() != req.lower() and not re.search(r'[|;&$`{}<>]|\s-{1,2}[a-z]|^(rm|find ~|find /|sudo|mv|cp|git|sh|dd)\b', x) and not banned(x)][:4]
+
+def same_name(req, where, macdirs):
+    """Two folders with the name you used: ask which one."""
+    try: _, at, more = where(req)
+    except Exception: return None
+    if not at or not more: return None
+    got = [p for p in dict.fromkeys([at, *more]) if os.path.isdir(p)]
+    got = [p for p in got if not any(p != q and p.startswith(q.rstrip('/') + '/') for q in got)]
+    if len(got) < 2 or os.path.basename(at).lower() in macdirs: return None
+    return got[:4]
+
+# ---- looking
+def denied(lines):
+    """Splits error lines: (kept private by macOS, needs administrator, other)"""
+    a, b, c = [], [], []
+    for l in lines:
+        (a if 'Operation not permitted' in l else b if 'Permission denied' in l else c).append(l)
+    return a, b, c
+def place(l):
+    m = re.search(r':\s*(?:\S+:\s*)?(/[^:]+|\.[^:]*|~[^:]*):', l); return m[1].replace(DATA, '').strip() if m else ''
+
+def look(cmd, admin=False):
+    """Runs one read-only command in the sandbox and streams it. Returns (exit code, lines shown, error lines)."""
+    if re.match(r'ls( |$)', cmd) and not re.search(r'[|;&]| -\w*[l1C]', cmd): cmd = 'ls -C' + cmd[2:]
+    try: wide = str(os.get_terminal_size().columns)
+    except OSError: wide = '100'
+    env = dict(os.environ, COLUMNS=wide, CLICOLOR_FORCE='1', GIT_PAGER='cat', PAGER='cat', GIT_OPTIONAL_LOCKS='0', GIT_CONFIG_COUNT='1', GIT_CONFIG_KEY_0='color.ui', GIT_CONFIG_VALUE_0='always' if '|' not in cmd else 'never', HOMEBREW_NO_AUTO_UPDATE='1')
+    if '|' in cmd: env.pop('CLICOLOR_FORCE')
+    args = ['/usr/bin/sandbox-exec', '-p', scope.profile(), '/bin/zsh', '-fc', cmd]
+    p = subprocess.Popen((['/usr/bin/sudo'] if admin else []) + args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL if not admin else None, env=env)
+    errs = []; n = 0; t = time.time(); shown = threading.Event()
+    e = threading.Thread(target=lambda: errs.extend(x.decode(errors='replace').rstrip('\n') for x in p.stderr), daemon=True); e.start()
+    def waiting():
+        if not shown.wait(4) and p.poll() is None: say(f'{D}still looking... Ctrl-C stops it{X}')
+    if admin: say(f'{D}Type your Mac password if asked, then wait about as long as before. Ctrl-C stops it.{X}')
+    else: threading.Thread(target=waiting, daemon=True).start()
+    try:
+        for l in p.stdout:
+            shown.set(); n += 1
+            if n <= MOST_LINES: sys.stdout.write(l.decode(errors='replace')); sys.stdout.flush()
+        rc = p.wait(); shown.set(); e.join(2)
+    except KeyboardInterrupt:
+        shown.set(); p.terminate(); say(f'\n{Y}Stopped.{X}'); return 130, n, []
+    if n > MOST_LINES: say(f'{D}... {n - MOST_LINES} more lines. Press the up arrow to get the command and run it for the rest.{X}')
+    return rc, n, [x for x in errs if x.strip() and 'UserQueryParser' not in x and 'os.sh: line' not in x]
+
+def looked(cmd, req, admin=False):
+    """Looks, then explains anything that was skipped. Returns (worked, what went wrong)."""
+    rc, n, errs = look(cmd, admin)
+    if rc == 130: return True, ''
+    private, locked, other = denied([x for x in errs if not (x.startswith(('find:', 'du:', 'stat:')) and 'No such file' in x)])
+    if rc == 0 and n == 0 and other and not re.search(r'[|;]', cmd):  # some programs, like java -version, answer on the error channel
+        for l in other[:MOST_LINES]: say(l)
+        return True, ''
+    fail = bool(other) and n == 0 or rc not in (0, 1) and n == 0 and not private and not locked
+    if fail: return False, ' '.join(other[:3])[:300] or f'exit code {rc}'
+    if n == 0: say(f'{Y}Nothing found.{X}')
+    for l in other[:3]: say(f'{D}{l}{X}')
+    if private:
+        w = list(dict.fromkeys(os.path.basename(place(x).rstrip('/')) for x in private)); w = [x for x in w if x][:4]
+        say(f'{D}Skipped {len(private)} place{"s" * (len(private) != 1)} macOS keeps private{" (" + ", ".join(w) + ("..." if len(private) > len(w) else "") + ")" if w else ""}. sudo cannot open these.{X}')
+    if locked and not admin:
+        say(f'{Y}{len(locked)} place{"s" * (len(locked) != 1)} need administrator rights, so the answer may be missing something.{X}')
+        if read(f'  Look again with sudo? It still cannot change anything. Type {B}yes{X}, or Enter to skip: ').lower() == 'yes': return looked(cmd, req, True)
+    elif locked: say(f'{D}{len(locked)} places stayed closed even with sudo.{X}')
+    return True, ''
+
+# ---- changing
+def confirm(level, many):
+    if level == 'risky': a = read(f'{R}Type {B}yes{X}{R} to do it{X}, {B}e{X} to edit, or Enter to stop: ').lower(); return 'run' if a == 'yes' else 'edit' if a == 'e' and not many else 'stop'
+    a = read(f'{"Go ahead" if many is None else "Run these" if many else "Run it"}? {B}y{X} yes, {"" if many or many is None else f"{B}e{X} edit, "}Enter stops: ').lower()
+    return 'run' if a in ('y', 'yes') else 'edit' if a == 'e' and not many else 'stop'
+
+def refuse(cmd, why, instead):
+    say(f"{R}\u25cf I won't do that:{X} {why}." + (f'\n  {instead}' if instead else '')); say(f'  {D}{cmd}{X}')
+
+def finish(steps, req, out, show, retry=None, tries=0):
+    """Applies the rules to a finished plan. Exit codes: 0 put on prompt, 12 nothing left to do, 15 run in your shell, 16 only add to history."""
+    if not re.search(r'(?i)overwrit|replace (?:it|the old|the existing)', req):  # never write over a file that is already there
+        for s in steps:
+            s['cmds'] = [re.sub(r"(^|&& |-exec )mv (?!-)", r'\1mv -n ', c) for c in s['cmds']]
+            if not any(re.search(r'\bmv (?!-n)', c) for c in s['cmds']): s['risks'] = [x for x in s['risks'] if x != 'may overwrite a file']
+    cmds = [c for s in steps for c in s['cmds']]
+    if not cmds: show(steps); return 12
+    rs = [(c, scope.judge(c, s['risks'])) for s in steps for c in s['cmds']]
+    for c, (l, why, instead) in rs:
+        if l == 'never': refuse(c, why, instead); return 12
+    levels = [l for _, (l, _, _) in rs]
+    if all(l == 'look' for l in levels):
+        unsure = any(s['source'] != 'guide' for s in steps)
+        for s in steps:
+            for i in s['info']: say(f'{Y}\u25cf Not sure about this one: {i}{X}')
+        if unsure and not any(s['info'] for s in steps): say(f'{Y}\u25cf Not fully sure I understood, so check that this is what you meant{X}')
+        for c in cmds:
+            say(f'{D}{c}{X}')
+            if DATA in c: say(f'{D}searching the whole Mac, about 30 to 60 seconds{X}')
+            ok, bad = looked(c, req)
+            if not ok:
+                if tries < 1 and retry:
+                    say(f'{D}That did not work ({bad[:120]}). Trying another way...{X}'); s2 = retry(c, bad)
+                    if s2 and [x for s in s2 for x in s['cmds']] != cmds: return finish(s2, req, out, show, None, tries + 1)
+                say(f"{R}\u25cf I couldn't do this one.{X} The command stopped with: {bad}\n  {D}Try saying it another way, or name the exact file or folder.{X}"); return 1
+        open(out, 'w').write('\n'.join(cmds) + '\n'); return 16
+    if all(l in ('look', 'go') for l in levels) and all(s['source'] == 'guide' for s in steps):
+        say(f'{D}{" && ".join(cmds)}{X}')
+        for s in steps:
+            if s['note']: say(f"  {D}{s['note']}{X}")
+        open(out, 'w').write('\n'.join(cmds) + '\n'); return 15
+    looks = preview.preview(cmds); k = 0
+    for s in steps:
+        for c in s['cmds']:
+            many = looks[k][1]; k += 1
+            if many == 0: s['source'] = 'guess'
+            elif many and many > 1 and re.search(r'\b[\w-]+\.[a-z]\w{0,4}\b', s['step']) and not re.search(r'\b(all|every|files|and)\b|,', s['step']): s['source'] = 'guess'; s['info'].append(f'you named one file, but this touches {many}')
+    show(steps, looks)
+    if len(cmds) == 1: say(f'  {B}{cmds[0]}{X}')
+    for _, (l, why, _) in rs:
+        if l == 'change' and why: say(f'  {Y}{why}{X}')
+    if any(re.search(r'\bsudo\b', c) for c in cmds): say(f'  {D}sudo will ask for your Mac password. I never see it.{X}')
+    a = confirm('risky' if 'risky' in levels else 'change', len(cmds) > 1)
+    if a == 'stop': say('Nothing was changed.'); return 12
+    open(out, 'w').write('\n'.join(cmds) + '\n'); return 0 if a == 'edit' else 15
+
+def after(cmds, cwd='.'):
+    """Looks at the result of simple changes instead of assuming they worked."""
+    ok, bad = [], []
+    for c in cmds:
+        parts = scope.split(c)
+        if not parts or len(parts) != 1: continue
+        w = parts[0][0]; p = w[0]; t = [os.path.join(cwd, os.path.expanduser(x)) for x in scope.targets(w)]; raw = scope.targets(w)
+        if any(re.search(r'[*?\[$]', x) for x in raw) or not t: continue
+        if p in ('mkdir', 'touch'): 
+            for x, r in zip(t, raw): (ok if os.path.exists(x) else bad).append(f'{r} exists' if os.path.exists(x) else f'{r} was not made')
+        elif p in ('rm', 'rmdir'):
+            for x, r in zip(t, raw): (bad if os.path.lexists(x) else ok).append(f'{r} is still there' if os.path.lexists(x) else f'{r} is gone')
+        elif p in ('mv', 'cp') and len(t) > 1:
+            for x, r in zip(t[:-1], raw):
+                at = os.path.join(t[-1], os.path.basename(x.rstrip('/'))) if os.path.isdir(t[-1]) else t[-1]
+                if p == 'mv' and os.path.lexists(x) and os.path.realpath(x) != os.path.realpath(at): bad.append(f'{r} did not move, something with that name is probably already there')
+                elif os.path.lexists(at): ok.append(f'{r} is now at {names.short(os.path.normpath(at))}')
+                else: bad.append(f'{r} is not where it should be')
+    return ok, bad

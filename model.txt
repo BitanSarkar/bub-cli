@@ -1,0 +1,2 @@
+# Where install.sh downloads Bub's own model from (5.8 GB).
+hf.co/Bitan/bub-cli-9b-GGUF:Q4_K_M

@@ -1,0 +1,110 @@
+# bub-cli. Type:  bub what you want   then press Enter.
+#   fix what you expected     try the last request again
+#   learn [description]       save what you just ran to the guide
+#   guide                     open the guide to edit it
+#   What Bub may do: scope.md. Looks run alone, changes wait for your yes.
+TH_DIR=${${(%):-%x}:A:h}
+export TH_GUIDE=$TH_DIR/guide.md TH_TOPICS=$TH_DIR/topics.md TH_TOOLS=$TH_DIR/installed-tools.md TH_CACHE=$TH_DIR/.cache.json TH_NAMES=$TH_DIR/.names.json TH_TOOLVEC=$TH_DIR/.tools.json TH_MODEL=${BUB_MODEL:-bub-cli}
+
+_th_run() {  # mode, text
+  local f=$(mktemp) rc
+  print -P "%F{8}thinking...%f"
+  python3 $TH_DIR/helper.py $1 $f "$2"; rc=$?
+  _th_result $rc $f 0
+  rm -f $f
+}
+_th_result() {  # exit code, file with commands, how many fixes were already tried
+  local rc=$1 f=$2 line err at=$PWD st _th_var _th_old match mbegin mend MATCH MBEGIN MEND
+  if (( rc == 0 )); then
+    _TH_PLAN=; print -z -- "$(<$f)"          # you chose to edit it
+  elif (( rc == 16 )); then
+    _TH_PLAN=$(<$f); print -s -- "${(j: && :)${(@f)$(<$f)}}"   # Bub looked it up; keep the command in history
+  elif (( rc == 15 )); then                  # you said yes, or it only moves to a folder
+    _TH_PLAN=failed; err=$(mktemp)
+    for line in "${(@f)$(<$f)}"; do
+      [[ $line == cd\ * || $line == (sdk\ use|nvm\ use|history|alias|jobs|dirs|open)* ]] || print -r -- $'\e[2m'"$line"$'\e[0m'  # never print -P here: it would run $(...)
+      _th_var=; [[ $line =~ '^export ([A-Za-z_][A-Za-z0-9_]*)=.*[$`]' ]] && { _th_var=$match[1]; _th_old=${(P)_th_var} }
+      { eval "$line" } 2> >(tee $err >&2); st=$?
+      if [[ $st == 0 && -n $_th_var && -z ${(P)_th_var} ]]; then  # export hides a failed $(...)
+        st=1; export $_th_var=$_th_old; print -r -- "$_th_var came out empty, so I put the old value back." | tee -a $err
+      fi
+      if (( st )); then
+        sleep .1; print -P "%F{red}● That did not work.%f"
+        if (( $3 < 2 )); then
+          print -r -- "$(<$err)" >$f
+          python3 $TH_DIR/helper.py failed $f "$line"; _th_result $? $f $(( $3 + 1 ))
+        fi
+        rm -f $err; return
+      fi
+      print -s -- "$line"
+    done
+    rm -f $err; _TH_PLAN=$(<$f)
+    [[ $_TH_PLAN == sdk\ (use|default)\ java* ]] && print -r -- "JAVA_HOME: $JAVA_HOME" && "$JAVA_HOME/bin/java" -version 2>&1 | head -1
+    [[ $_TH_PLAN == (sdk\ use|nvm\ use|cd|history|alias|jobs|dirs|open)* ]] || python3 $TH_DIR/helper.py done $f "$at"
+  elif (( rc == 11 )); then
+    _TH_PLAN=
+    read -q "?Install now? [y/N] " && { print; _th_install $f } || print "\nNothing was installed."
+  fi
+}
+_th_install() {  # file of: command <tab> check
+  local line cmd check log=$(mktemp) out=$(mktemp)
+  for line in "${(@f)$(<$1)}"; do
+    cmd=${line%%$'\t'*} check=${line#*$'\t'}
+    print -r -- $'\e[36m'"$cmd"$'\e[0m'
+    if script -q $log /bin/zsh -fc "$cmd" && eval "$check" >$out 2>/dev/null; then
+      rehash; print -P "%F{green}Installed and working:%f"; print -r -- "$(<$out)"
+    else
+      print -P "%F{red}That did not work.%f"
+      python3 $TH_DIR/helper.py diagnose $log "$cmd" && print -z -- "$(<$log)"
+      break
+    fi
+  done
+  rm -f $log $out
+}
+typeset -ga _TH_NAMES=(${=${(L)BUB_NAME:-bub}//[^a-z0-9 ]/})  # set BUB_NAME before loading this file to use another word, or several
+typeset -gx BUB_NAME="$_TH_NAMES"
+unalias fix learn guide $_TH_NAMES 2>/dev/null
+_th_ask() {  # the Enter key puts your words in _TH_REQ first, so quotes and ? are safe
+  [[ -n $_TH_ASKED ]] || { print "Tell me what you want, like:  $_TH_NAMES[1] show my biggest files"; return 1 }
+  _TH_ASKED=; _th_run plan "$_TH_REQ"
+}
+for _th_n in $_TH_NAMES; do functions[$_th_n]=$functions[_th_ask]; done; unset _th_n
+fix() { _th_run fix "$*" }
+guide() { open -t $TH_GUIDE }
+learn() {
+  local st=$?
+  local cmd=${_TH_PLAN:-$(fc -ln -1)} head=${*:-$_TH_REQ}
+  [[ $_TH_PLAN == failed || ( -z $_TH_PLAN && $st != 0 ) ]] && { print "Not saved: the last command did not succeed."; return 1 }
+  [[ -z $head || -z $cmd ]] && { print "Nothing to save yet."; return 1 }
+  python3 $TH_DIR/helper.py learn - "$head"$'\n'"$cmd"
+}
+_th_accept() {
+  [[ $CONTEXT == start ]] || { zle accept-line; return }  # inside a loop, a quote or a <<EOF block: leave every line alone
+  local line=$BUFFER
+  [[ $BUFFER == [[:space:]]* ]] && line=${BUFFER#"${BUFFER%%[^[:space:]]*}"}  # a space before bub is fine
+  local name=${${(L)line%%[[:space:]]*}%,}
+  if [[ -n $name && -n ${_TH_NAMES[(r)$name]} && $line == *[[:space:]]*[^[:space:]]* && $line != *$'\n'* ]]; then
+    BUFFER=$line
+    typeset -g _TH_REQ=${line#*[[:space:]]}
+    _TH_REQ=${_TH_REQ#"${_TH_REQ%%[^[:space:]]*}"}
+    print -s -- "$line"; typeset -g _TH_ASKED=1
+    BUFFER=" $name" CURSOR=$(( $#name + 1 )) POSTDISPLAY=${line[$#name + 1,-1]}  # runs only the name, but your whole sentence stays on screen
+    zle .accept-line; return
+  elif [[ $BUFFER == (fix|learn)' '[^\'\"]* && $BUFFER != *$'\n'* ]]; then
+    BUFFER="${BUFFER%% *} ${(qq)BUFFER#* }"  # plain words, so ' and ? are safe
+  elif [[ -n $BUFFER && $BUFFER != (learn|fix)* ]]; then
+    _TH_PLAN=  # a different command was run since the plan
+  fi
+  zle accept-line
+}
+_th_refresh() {  # after a command, when the index is over 3 hours old: update it quietly, then stop
+  local -a s; local f=$TH_DIR/.index.json
+  (( EPOCHSECONDS - ${_TH_CHECKED:-0} > 300 )) || return 0
+  typeset -g _TH_CHECKED=$EPOCHSECONDS
+  [[ -e $f ]] && { zstat -A s +mtime $f 2>/dev/null; (( EPOCHSECONDS - ${s[1]:-0} < 10800 )) && return 0 }
+  python3 $TH_DIR/index.py </dev/null &>/dev/null &!
+}
+zmodload zsh/datetime; zmodload -F zsh/stat b:zstat
+autoload -Uz add-zsh-hook && add-zsh-hook precmd _th_refresh
+zle -N _th_accept
+bindkey '^M' _th_accept

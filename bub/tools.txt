@@ -1,0 +1,62 @@
+# Popular tools Bub knows how to use, but only when they are installed on this Mac.
+# One line each:  tool | words in a request that should bring it up (regex) | example commands
+# To teach Bub a new tool, add a line.
+sdk | \bjdks?\b.*\b(install|available|have)\b|\b(java|jdk|java_home|maven|gradle|kotlin|scala|sdkman)\b.*\b(version|versions|install|switch|use|upgrade|latest|default|available)\b|\b(version|versions|install|switch|use|upgrade|latest|default)\b.*\b(java|jdk|java_home|maven|gradle|kotlin|scala|sdkman)\b | sdk list java; sdk install maven; sdk use java VERSION; sdk current
+jenv | \b(java|jdk|java_home)\b | jenv versions; jenv shell VERSION; jenv global VERSION
+nvm | \bnode(js)?\b.*(version|\d|default|install|switch|latest|lts)|\b(version|switch|use|install)\b.*\bnode(js)?\b|\bnvm\b|\blts\b.*\bnode | nvm ls; nvm use VERSION; nvm install --lts; nvm alias default VERSION
+fnm | \bnode(js)?\b.*(version|\d|default|install|switch)|\b(switch|use|install)\b.*\bnode(js)?\b | fnm list; fnm use VERSION; fnm default VERSION
+volta | \bnode(js)?\b.*(version|\d|install|switch) | volta install node@VERSION; volta list
+pyenv | \bpython3?\b.*(version|\d\.\d|switch|default)|\b(version|switch)\b.*\bpython | pyenv versions; pyenv install VERSION; pyenv shell VERSION; pyenv global VERSION
+rbenv | \bruby\b | rbenv versions; rbenv install VERSION; rbenv global VERSION
+mise | \b(node|python|ruby|java|go)\b.*(version|\d|switch) | mise ls; mise use TOOL@VERSION; mise use -g TOOL@VERSION
+asdf | \b(node|nodejs|python|ruby|java|erlang|elixir)\b.*(version|\d|switch) | asdf list; asdf install TOOL VERSION; asdf set TOOL VERSION
+uv | \buv\b|\bpython\b.*\b(venv|virtual|package|tool|project)\b | uv venv; uv add PACKAGE; uv run FILE.py; uv pip install PACKAGE; uv tool install TOOL
+pipx | \bpipx\b|\bpython\b.*\b(tool|app|cli)\b | pipx install TOOL; pipx list; pipx upgrade-all
+poetry | \bpoetry\b | poetry install; poetry add PACKAGE; poetry run COMMAND
+conda | \b(conda|anaconda|miniconda)\b | conda env list; conda create -n NAME python=VERSION; conda activate NAME
+pnpm | \bpnpm\b | pnpm install; pnpm add PACKAGE; pnpm run SCRIPT
+yarn | \byarn\b | yarn install; yarn add PACKAGE; yarn SCRIPT
+bun | \bbun\b | bun install; bun run SCRIPT
+rustup | \brust\b.*\b(update|upgrade|version|install|toolchain)\b|\b(update|upgrade)\b.*\brust\b | rustup update; rustup show
+cargo | \b(rust|cargo|crate)\b | cargo build; cargo run; cargo test; cargo fmt; cargo add CRATE
+go | \b(golang|go (code|project|program|module|tests?))\b | go build ./...; go test ./...; go run .; go mod tidy
+mvn | \b(maven|mvn|pom)\b | mvn clean package -DskipTests; mvn test; mvn dependency:tree
+gradle | \bgradle\b | gradle init; gradle build; gradle test; gradle tasks
+ffmpeg | \b(convert|extract|trim|cut|keep|make|turn|compress|shrink|resize|speed|mute|merge|join|rotate|change)\b.*(\.(mov|mp4|mkv|avi|webm|m4v|wav|mp3|m4a|flac|aac|gif)\b|\b(video|audio|gif)\b)|\.(mov|mp4|mkv|avi)\b.*\b(smaller|without (sound|audio)|no sound|slower|faster)\b | ffmpeg -i NAME.mov NAME.mp4; ffmpeg -i NAME.mov -vn NAME.mp3; ffmpeg -ss 00:00:10 -i in.mp4 -t 30 -c copy out.mp4; ffmpeg -i in.mov -vf scale=-2:720 out.mp4; ffmpeg -i in.mov -an out.mov; ffmpeg -i in.mov -vf setpts=PTS/2 -af atempo=2 fast.mov; ffmpeg -i in.mov -vf fps=10,scale=480:-1 out.gif
+ffprobe | \b(how long|length|duration|resolution|codec|bitrate|fps|frame rate)\b.*(\.(mov|mp4|mkv|avi|webm|m4v|wav|mp3|m4a|flac)\b|\b(video|song|audio|movie)\b)|\.(mov|mp4|mkv|mp3|wav)\b.*\b(length|duration|resolution|codec) | ffprobe -v error -show_entries format=duration -of csv=p=0 FILE; ffprobe -v error -select_streams v -show_entries stream=width,height -of csv=p=0 FILE
+yt-dlp | \b(youtube|yt-dlp)\b.*|\bdownload\b.*\bvideo\b | yt-dlp URL; yt-dlp -x --audio-format mp3 URL
+magick | \b(convert|resize|crop|rotate|compress|combine|watermark|shrink)\b.*(\.(png|jpe?g|heic|webp|gif|tiff)\b|\b(image|photo|picture)s?\b) | magick in.png out.jpg; magick in.jpg -resize 50% out.jpg; magick in.jpg -rotate 90 out.jpg
+exiftool | \b(exif|metadata|gps|camera)\b.*(\.(jpe?g|heic|png|mov)\b|\b(photo|image|picture)s?\b)|\b(photo|image)s?\b.*\b(exif|metadata|gps|taken)\b | exiftool FILE; exiftool -all= FILE
+pdfunite | \b(join|merge|combine|unite|together|one pdf|single pdf)\b.*\bpdfs?\b|\bpdfs?\b.*\b(join|merge|combine|into one|together)\b | pdfunite a.pdf b.pdf merged.pdf
+pdfseparate | \b(split|separate|extract|take|only)\b.*\b(page|pages)\b.*pdf|pdf.*\b(split|separate|single pages?|page \d+)\b | pdfseparate in.pdf page-%d.pdf; pdfseparate -f 2 -l 2 in.pdf page-%d.pdf
+pdftotext | pdf.*\b(text|txt|words)\b|\b(text|words)\b.*pdf | pdftotext -layout in.pdf out.txt; pdftotext in.pdf - | wc -w
+pdfinfo | \b(how many|number of|count)\b.*pages?\b.*pdf|pdf.*\b(how many pages|pages? count|author|info)\b | pdfinfo FILE.pdf | grep Pages
+pdftoppm | pdf.*\b(pngs?|jpe?gs?|images?|pictures?)\b | pdftoppm -png in.pdf page; pdftoppm -jpeg -r 150 in.pdf page
+pdfimages | \b(pull|extract|get|save|take|grab)\b.*\b(images?|pictures?|photos?)\b.*pdf | pdfimages -all in.pdf image
+qpdf | pdf.*\b(password|unlock|decrypt|encrypt|rotate|split|merge)\b|\b(password|unlock|decrypt|encrypt|rotate|merge)\b.*pdf | qpdf --empty --pages a.pdf b.pdf -- out.pdf; qpdf in.pdf --pages . 1-3 -- out.pdf
+pandoc | \bconvert\b.*(\.(md|docx|html|epub|rst|tex)\b|\b(markdown|word|html|epub)\b)|\bmarkdown\b.*\b(html|word|docx|pdf)\b | pandoc in.md -o out.docx; pandoc in.md -s -o out.html
+gh | \b(pull requests?|prs?|github(?!\.com)|issues?|ci|workflow|actions? runs?|releases?|gists?)\b | gh pr list; gh pr create --fill; gh pr checkout NUMBER; gh issue list; gh issue create --title "TITLE" --body ""; gh run list; gh repo clone OWNER/REPO; gh repo view --web
+glab | \b(gitlab|merge requests?|mrs?)\b | glab mr list; glab mr create --fill; glab issue list
+jq | \.json\b|\bjson\b | jq . FILE.json; jq -r '.name' FILE.json; jq length FILE.json; jq -r '.[].name' FILE.json
+yq | \.ya?ml\b|\byaml\b | yq '.name' FILE.yaml; yq -o=json FILE.yaml
+rg | \bripgrep\b|\brg\b | rg 'text'; rg -l 'text' -g '*.py'
+tree | \btree\b|\bfolder structure\b|\blevels? deep\b | tree -L 2; tree -d -L 2
+htop | \b(live|htop|interactive|viewer|monitor)\b.*\b(cpu|memory|process\w*|usage)\b|\b(cpu|memory|process\w*|usage)\b.*\b(live|viewer|monitor|interactive)\b | htop
+tmux | \btmux\b | tmux new -s NAME; tmux ls; tmux attach -t NAME
+wget | \bdownload\b.*https?:|\bwget\b | wget URL; wget -O NAME URL
+rclone | \brclone\b | rclone listremotes; rclone copy SRC REMOTE:PATH
+nmap | \b(scan|devices?)\b.*\b(network|wifi|lan|ports?|hosts?)\b|\bopen ports\b.*\bon\b | nmap -sn 192.168.1.0/24; nmap HOST
+docker | \b(docker|containers?)\b | docker ps; docker ps -a; docker logs -f NAME; docker stop NAME; docker images; docker compose up -d
+colima | \b(colima|start docker)\b | colima start; colima stop; colima status
+kubectl | \b(kubectl|kubernetes|k8s|pods?|deployments?|namespaces?)\b | kubectl get pods; kubectl logs -f POD; kubectl describe pod POD
+helm | \bhelm\b | helm list; helm install NAME CHART
+terraform | \bterraform\b | terraform init; terraform plan; terraform apply; terraform fmt
+aws | \b(aws|s3|ec2|buckets?|lambda)\b | aws s3 ls; aws s3 cp FILE s3://BUCKET/; aws sts get-caller-identity; aws ec2 describe-instances
+gcloud | \b(gcloud|google cloud|gcp)\b | gcloud projects list; gcloud auth list
+az | \bazure\b | az account show; az group list
+psql | \b(postgres\w*|psql)\b | psql -l; psql DATABASE; psql DATABASE -c 'SELECT 1'
+mysql | \bmysql\b | mysql -u USER -p; mysql -e 'SHOW DATABASES'
+redis-cli | \bredis\b | redis-cli; redis-cli ping; redis-cli keys '*'; redis-cli info
+mongosh | \bmongo\w*\b | mongosh; mongosh --eval 'show dbs'
+ollama | \b(ollama|llms?|(local |ai |language )+models?|models?\b.*\b(loaded|ai|local))\b | ollama ls; ollama ps; ollama pull MODEL; ollama run MODEL; ollama rm MODEL; ollama stop MODEL
+mas | \bapp ?store\b | mas list; mas outdated; mas upgrade

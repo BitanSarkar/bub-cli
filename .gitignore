@@ -1,0 +1,7 @@
+__pycache__/
+.DS_Store
+.*.json
+*.lock
+installed-tools.md
+model.conf
+*.gguf
