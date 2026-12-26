@@ -562,6 +562,11 @@ def write(req, entries, vec):
 def plan(req, log=None):
     v = versions.find(req)
     if v and v.get('cmd'): return [dict(step=req, cmds=[v['cmd']], source='guide', entry='', sim=1, info=[], note=v['note'], risks=[], how='versions')]
+    n = agent.count(req, where)
+    if n and not n[0]: return [dict(step=req, cmds=[], bad=f'there is no folder called {n[1]} in your home folder or iCloud Drive', source='guess', entry='', sim=0, info=[], note='', risks=[], how='count')]
+    if n:
+        cmds = inside([n[0]], names.short(n[1])) if n[1] and os.path.realpath(n[1]) != os.path.realpath('.') else [n[0]]
+        return [dict(step=req, cmds=cmds, source='guide', entry='', sim=1, info=[], note='', risks=[], how='count')]
     big = agent.whole(req)
     if big: return [dict(step=req, cmds=[big], source='guide', entry='', sim=1, info=[], note='', risks=[], how='whole')]
     entries = load(); vec = vectors(entries); q = None if agent.WHOLE.search(req) and re.search(r'(?i)\bfiles?\b|\bfolders?\b', req) else quick(req, entries, vec)
@@ -783,7 +788,7 @@ def main():
                 req = a if len(a.split()) > 3 else f'{req} ({a})'; steps = plan(req)
         json.dump(dict(req=req, cmds=[s['cmds'] for s in steps]), open(STATE, 'w'))
         empty = [s for s in steps if not s['cmds'] and not s.get('done')]
-        if empty: print(f"{R}\u25cf I can't do this one yet:{X} {'; '.join(s['step'] for s in empty)}\n  {D}{'What I tried was wrong: ' + empty[0]['bad'] + '. ' if empty[0].get('bad') else ''}Try naming the exact file or folder, or ask for one thing at a time.{X}"); return 1
+        if empty: print(f"{R}\u25cf I can't do this one yet:{X} {'; '.join(s['step'] for s in empty)}\n  {D}{('' if empty[0].get('how') == 'count' else 'What I tried was wrong: ') + empty[0]['bad'] + '. ' if empty[0].get('bad') else ''}Try naming the exact file or folder, or ask for one thing at a time.{X}"); return 1
         return agent.finish(steps, req, out, show, lambda c, e: repair(req, c, e))
     except KeyboardInterrupt: return 130
     except Exception as e: print(f'{R}Helper problem:{X} {e}'); return 1

@@ -37,6 +37,15 @@ def whole(req):
     kind = next((v.split() for k, v in KIND.items() if re.search(rf'\b{k}s?\b', low)), None)
     pick = (" \\( " + ' -o '.join(f"-iname '*.{x}'" for x in kind) + " \\)" if kind else '') + (f' -size +{size[1]}{size[2].upper()}' if size else '' if kind else ' -size +20M')
     return f"find -x {DATA} -type f{pick} -exec stat -f '%b %N' {{}} + | sort -rn | head -n {n} | awk '{{b=$1*512; sub(/^[0-9]+ /, \"\"); sub(\"^{DATA}\", \"\"); {out}}}'"
+COUNT = re.compile(r"(?i)^(?:so |hey |please |can you |tell me |show me )*(?:how many|count(?: up)?|(?:what(?:'s| is) )?(?:the )?(?:total )?number of)(?: (?:all|the|total|of|my))* files?(?: (?:are|is|do|i|have|there|exist|in total|total|altogether|here|inside|it|has|we|got))*[?.! ]*$")
+def count(req, where):
+    """"How many files in X" can mean several things, so show them all: (command, folder or None)."""
+    req = re.sub(r"(?i),?\s*(?:but )?(?:not (?:counting|including)|without|excluding|except|ignoring)(?: the)? hidden(?: ones| files?)?(?=[?.! ]*$)", '', req)
+    left, at, _ = (req, None, []) if COUNT.match(req) else where(req)
+    m = re.match(r"(?i)(.*?files?.*?) (?:in|inside) (?:my |the )?(?:folder )?([\w.-]+)(?: folder)?[?.! ]*$", req)
+    if not at and m and COUNT.match(m[1]) and not os.path.isdir(os.path.expanduser(m[2])) and not re.fullmatch(r'(?i)here|this|it|total|all|current|mac|computer|repo|project|commit|git|home|trash|bin', m[2]): return None, m[2]
+    if not COUNT.match(left) or at and not os.path.isdir(at): return None
+    return """find . -type f | awk -F/ '/\\/\\./ {h++; next} {n++} NF==2 {t++} END {printf "%d files, counting everything inside\\n  %d directly in this folder\\n  %d in its subfolders\\n", n, t, n-t; if (h) printf "  not counted: %d hidden file%s\\n", h, h==1 ? "" : "s"}'""", at
 def widen(cmd, req):
     """A search meant for the whole Mac must not stay in the current folder."""
     if not WHOLE.search(req): return cmd
