@@ -121,6 +121,10 @@ python3 tests/test_rules.py
 python3 tests/test_sandbox.py
 ```
 
+```bash
+python3 tests/test_count.py
+```
+
 ## License
 
 Apache 2.0. The base model, Qwen3.5-9B, is also Apache 2.0.

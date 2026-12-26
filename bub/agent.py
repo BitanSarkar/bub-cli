@@ -43,9 +43,9 @@ def count(req, where):
     req = re.sub(r"(?i),?\s*(?:but )?(?:not (?:counting|including)|without|excluding|except|ignoring)(?: the)? hidden(?: ones| files?)?(?=[?.! ]*$)", '', req)
     left, at, _ = (req, None, []) if COUNT.match(req) else where(req)
     m = re.match(r"(?i)(.*?files?.*?) (?:in|inside) (?:my |the )?(?:folder )?([\w.-]+)(?: folder)?[?.! ]*$", req)
-    if not at and m and COUNT.match(m[1]) and not os.path.isdir(os.path.expanduser(m[2])) and not re.fullmatch(r'(?i)here|this|it|total|all|current|mac|computer|repo|project|commit|git|home|trash|bin', m[2]): return None, m[2]
+    if not at and m and COUNT.match(m[1]) and not os.path.isdir(os.path.expanduser(m[2])) and not re.fullmatch(r'(?i)here|this|each|every|it|total|all|current|mac|computer|repo|project|commit|git|home|trash|bin', m[2]): return None, m[2]
     if not COUNT.match(left) or at and not os.path.isdir(at): return None
-    return """find . -type f | awk -F/ '/\\/\\./ {h++; next} {n++} NF==2 {t++} END {printf "%d files, counting everything inside\\n  %d directly in this folder\\n  %d in its subfolders\\n", n, t, n-t; if (h) printf "  not counted: %d hidden file%s\\n", h, h==1 ? "" : "s"}'""", at
+    return """find . -type f | awk -F/ '/\\/\\./ {h++; next} {n++} NF==2 {t++} END {printf "%d files, counting everything inside\\n  %d directly in this folder\\n  %d in its subfolders\\n", n, t, n-t; if (h) printf "  not counted: %d hidden file%s\\n", h, (h==1 ? "" : "s")}'""", at
 def widen(cmd, req):
     """A search meant for the whole Mac must not stay in the current folder."""
     if not WHOLE.search(req): return cmd
@@ -203,7 +203,7 @@ def finish(steps, req, out, show, retry=None, tries=0):
         if unsure and not any(s['info'] for s in steps): say(f'{Y}\u25cf Not fully sure I understood, so check that this is what you meant{X}')
         for c in cmds:
             say(f'{D}{c}{X}')
-            if DATA in c: say(f'{D}searching the whole Mac, about 30 to 60 seconds{X}')
+            if re.match(rf'(find|du) .*{DATA}', c): say(f'{D}searching the whole Mac, about 30 to 60 seconds{X}')
             ok, bad = looked(c, req)
             if not ok:
                 if tries < 1 and retry:
