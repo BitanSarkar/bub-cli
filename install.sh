@@ -29,7 +29,7 @@ fi
 
 print "1/4  Models"
 has() { ollama list 2>/dev/null | awk 'NR>1 {print $1}' | grep -qx "$1\(:latest\)\{0,1\}" }
-has nomic-embed-text || { ask "     Download the search model nomic-embed-text (274 MB)?" && ollama pull nomic-embed-text || stop "Stopped. Bub needs this model." }
+has nomic-embed-text || { ask "     Download nomic-embed-text (274 MB)? Bub uses it to find matches in its guide." && ollama pull nomic-embed-text || stop "Stopped. Bub needs this model." }
 if [[ $NEW == ollama:* ]] && ! has ${NEW#ollama: }; then ask "     Download ${NEW#ollama: } with Ollama?" && ollama pull ${NEW#ollama: } || stop "The model was not installed."; fi
 if [[ -n $OWN ]] && ! has $MODEL; then
   FROM=${BUB_MODEL_SOURCE:-$(grep -vE '^[[:space:]]*(#|$)' $SRC/model.txt | head -1)}

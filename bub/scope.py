@@ -169,7 +169,7 @@ def judge(cmd, risks=(), cwd='.'):
     elif parts and len(parts) > 1 and cmd.startswith('(cd ') and parts[0][0][0] == 'cd' and all(reads(w) for w, _ in parts[1:]): level = 'look'
     elif parts and len(parts) == 1 and parts[0][0][0] == 'cd' and len(parts[0][0]) <= 2: level = 'go'
     elif parts and parts[0][0][0] == 'history' and all(re.fullmatch(r'-?\d+', x) for x in parts[0][0][1:]) and all(reads(w) for w, _ in parts[1:]): level = 'go'  # only your own shell has these
-    elif re.fullmatch(r'(sdk use \w+|nvm use) [\w.-]+', cmd): level = 'go'  # only changes the tab you are in
+    elif re.fullmatch(r'(sdk use \w+|nvm use) [\w.+-]+', cmd): level = 'go'  # only changes the tab you are in
     elif parts and len(parts) == 1 and parts[0][0] in (['alias'], ['jobs'], ['dirs']): level = 'go'
     elif parts and len(parts) == 1 and parts[0][0][0] == 'open' and len(parts[0][0]) == 2 and os.path.isdir(os.path.join(here, os.path.expanduser(parts[0][0][1]))) and not re.search(r'\.\w+/?$', parts[0][0][1]): level = 'go'  # a folder, in Finder
     hard = [r for r in risks if r not in ('may overwrite a file', 'stops programs', 'edits files directly')]

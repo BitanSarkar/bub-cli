@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Turns a request into a plan of commands, using the guide and a local Ollama model."""
-import hashlib, json, os, re, shlex, subprocess, sys, time, urllib.request
+import hashlib, json, os, re, shlex, shutil, subprocess, sys, time, urllib.request
 sys.dont_write_bytecode = True
-import agent, clauses, engine, install, manual, names, preview, topics, twist, versions, writer
+import agent, clauses, engine, install, manual, names, preview, scope, topics, twist, versions, writer
 
 GUIDE = os.environ.get('TH_GUIDE', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'guide.md'))
 MODEL = os.environ.get('TH_MODEL', 'bub-cli')
@@ -561,7 +561,12 @@ def write(req, entries, vec):
 
 def plan(req, log=None):
     v = versions.find(req)
+    if v and v.get('install'):
+        got = versions.install(*v['install']); name = ' '.join(v['install'])
+        return [dict(step=req, cmds=got or [], bad=f'I could not find {name} to download, or there is no internet', source='guide', entry='', sim=1, info=[], note='downloads it from the internet', risks=[], how='count')]
     if v and v.get('cmd'): return [dict(step=req, cmds=[v['cmd']], source='guide', entry='', sim=1, info=[], note=v['note'], risks=[], how='versions')]
+    p = agent.ports(req)
+    if p: return [dict(step=req, cmds=[p], source='guide', entry='', sim=1, info=[], note='your own programs only; ports used by macOS itself need sudo to see', risks=[], how='ports')]
     n = agent.count(req, where)
     if n and not n[0]: return [dict(step=req, cmds=[], bad=f'there is no folder called {n[1]} in your home folder or iCloud Drive', source='guess', entry='', sim=0, info=[], note='', risks=[], how='count')]
     if n:
@@ -703,7 +708,11 @@ def show(steps, looks=()):
         elif s['note']: print(f"  {D}{s['note']}{X}")
 
 def repair(req, was, wrong):
-    """One corrected command, given what went wrong."""
+    """One corrected command, given what went wrong. A command the error message itself suggests comes first."""
+    for m in re.finditer(r"(?i)\b(?:run|try|use|execute|running|with)\b[^`'\"\n]{0,40}[`'\"]([^`'\"\n]{4,120})[`'\"]|\b(?:use|run|try):?\s*\n\s+((?:git|brew|npm|nvm|sdk|pip3?|docker) [^\n]{3,110})", wrong):
+        tip = (m[1] or m[2]).strip(); w = tip.split()[0]
+        if tip != was and '<' not in tip and not static(tip) and (shutil.which(w) or w in ('nvm', 'sdk')) and scope.judge(tip, risks(tip))[0] != 'never':
+            return [dict(step=req, cmds=[tip], source='guide', entry='', sim=0, info=['this is what the error message suggests'], note='', risks=risks(tip), how='tip')]
     ctx = writer.context(req); cmd = writer.ask(ctx, f'{req}\n(Do not answer: {was[:250]}\nbecause it failed with: {wrong[:250]})')
     if not cmd.startswith('ASK'):
         cmd = agent.widen(safe_out(real_paths(writer.tidy(cmd, req), req)), req)
@@ -772,7 +781,15 @@ def main():
             if v and v.get('ask'):
                 a = agent.choose(v['ask'], v['options']); asked += 1
                 if not a: return 12
-                req = a if a in v['options'] else f'{req} {a}'
+                req = a if a in v['options'] else v['options'][0] if 'install' in a.lower() and v['options'][0].startswith('install') else f'{req} {a}'
+            to = agent.go(req, locate, in_repo())
+            if to:
+                verb, got, name = to
+                if not got: print(f'{Y}\u25cf I found no folder like "{name}"{X} in your home folder or iCloud Drive.\n  {D}If it is new, say: bub update your index{X}'); return 12
+                p = got[0] if len(got) == 1 else agent.pick_folder(*to)
+                if not p: return 12
+                steps = [dict(step=req, cmds=[f'{verb} {agent.path(p)}'], source='guide', info=[], note='', risks=[])]; json.dump(dict(req=req, cmds=[s['cmds'] for s in steps]), open(STATE, 'w'))
+                return agent.finish(steps, req, out, show)
             two = agent.same_name(req, where, MACDIRS)
             if two:
                 a = agent.choose(f'You have {len(two)} folders called {os.path.basename(two[0])}. Which one?', [names.short(p) for p in two]); asked += 1

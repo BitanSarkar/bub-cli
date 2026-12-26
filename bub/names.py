@@ -58,6 +58,16 @@ def look(name, want_dir=None):
     top = [os.path.expanduser('~/' + d) for d in ('', 'Desktop', 'Documents', 'Downloads', CLOUD)]
     return sorted(got, key=lambda p: (p.count('/') - (CLOUD.count('/') + 1 if CLOUD in p else 0), -os.path.getmtime(p)))
 
+def like(name):
+    """Folders whose name holds all these words, such as "weekly contest" for Weekly Contest 529: best match first, then the highest number, then the newest."""
+    want = norm(name).split(); out = []
+    if not want or all(w in ORD for w in want): return []
+    for k, rows in index().items():
+        have = k.split()
+        if all(any(h == w or len(w) > 3 and h.startswith(w) for h in have) for w in want) or ''.join(want) == ''.join(have): out += [(have[:len(want)] != want, p) for p, d in rows if d and os.path.isdir(p)]
+    num = lambda p: [int(x) for x in re.findall(r'\d+', os.path.basename(p))] or [0]
+    return [p for _, p in sorted(dict.fromkeys(out), key=lambda x: (x[0], [-n for n in num(x[1])], -os.path.getmtime(x[1])))]
+
 def short(p):
     h = os.path.expanduser('~'); return '~' + p[len(h):] if p.startswith(h + '/') else p
 

@@ -2,7 +2,7 @@
 import json, os, re, shlex, subprocess, sys, threading, time
 import engine, names, preview, scope
 R, G, Y, D, B, C, X = '\033[31m', '\033[32m', '\033[33m', '\033[2m', '\033[1m', '\033[36m', '\033[0m'
-MOST_QUESTIONS, MOST_LINES = 2, 200
+MOST_QUESTIONS, MOST_LINES, MOST_FOLDERS = 2, 200, 8
 
 def say(t=''): print(t, flush=True)
 def read(prompt):
@@ -16,7 +16,7 @@ def choose(question, options):
     say(f'  {D}{"Type a number, or say it in your own words" if options else "Type your answer"}. Enter alone stops.{X}')
     a = read('> ')
     if not a: return None
-    if a.isdigit(): return options[int(a) - 1] if 1 <= int(a) <= len(options) else None
+    if a.isdigit() and 1 <= int(a) <= len(options): return options[int(a) - 1]
     return a
 
 # ---- the whole Mac, not just the folder you are in
@@ -37,6 +37,15 @@ def whole(req):
     kind = next((v.split() for k, v in KIND.items() if re.search(rf'\b{k}s?\b', low)), None)
     pick = (" \\( " + ' -o '.join(f"-iname '*.{x}'" for x in kind) + " \\)" if kind else '') + (f' -size +{size[1]}{size[2].upper()}' if size else '' if kind else ' -size +20M')
     return f"find -x {DATA} -type f{pick} -exec stat -f '%b %N' {{}} + | sort -rn | head -n {n} | awk '{{b=$1*512; sub(/^[0-9]+ /, \"\"); sub(\"^{DATA}\", \"\"); {out}}}'"
+PORTS = re.compile(r"(?i)\b(?:open|listening|used|active|busy|occupied|in use)\b.{0,20}\bports?\b|\bports?\b.{0,25}\b(?:open|listening|used|active|busy|occupied|in use)\b|\b(?:list|show|which|what|see)\b.{0,20}\bports\b")
+def ports(req):
+    """Open ports as a short table with only the columns that were asked for, and no repeated lines."""
+    low = req.lower()
+    if not PORTS.search(req) or re.search(r'\d|\b(kill|stop|close|free|forward|block|allow|scan|router|firewall|usb|docker|container|remote|website|server)\b|\.\w|^(?:please |can you )*open (?:the |a |up )*port\b', low): return None
+    cols = [c for c, rx in (('port', r'port'), ('pid', r'\bpids?\b|process id'), ('command', r'command|program|process(?!es)?(?! id)|\bapps?\b|\bnames?\b|\bwho\b|\bwhat\b'), ('user', r'\buser\b|owner'), ('address', r'address|\bip\b|interface')) if re.search(rx, low)]
+    if not re.search(r'\b(just|only)\b|that\'?s it', low): cols = [c for c in ('port', 'pid', 'command', 'user', 'address') if c in cols or c in ('port', 'pid', 'command')]
+    wide = dict(port=('%-7s', 'p'), pid=('%-7s', '$2'), command=('%-28s', 'c'), user=('%-16s', '$3'), address=('%-16s', 'a')); f = ' '.join(wide[c][0] for c in cols)
+    return f"""lsof -nP +c 0 -iTCP -sTCP:LISTEN | awk 'NR==1 {{printf "{f}\\n", {', '.join('"' + c.upper() + '"' for c in cols)}; next}} {{p=$9; sub(/.*:/, "", p); a=$9; sub(/:[^:]*$/, "", a); c=$1; gsub(/\\\\x20/, " ", c); l=sprintf("{f}", {', '.join(wide[c][1] for c in cols)}); if (!(l in seen)) {{seen[l]=1; print l}}}}' | sort -n"""
 COUNT = re.compile(r"(?i)^(?:so |hey |please |can you |tell me |show me )*(?:how many|count(?: up)?|(?:what(?:'s| is) )?(?:the )?(?:total )?number of)(?: (?:all|the|total|of|my))* files?(?: (?:are|is|do|i|have|there|exist|in total|total|altogether|here|inside|it|has|we|got))*[?.! ]*$")
 def count(req, where):
     """"How many files in X" can mean several things, so show them all: (command, folder or None)."""
@@ -102,12 +111,45 @@ def answers(req, question, ctx, chat):
     if re.search(r'\b(?:new )?name\b|\bcalled\b|what (?:text|message|word|number|port|url|address)|how (?:many|long|much)', q): return []
     return options(req, question, ctx, chat)
 
+def real(option):
+    """False when a suggestion names a path that does not exist, or only tells you what to do by hand."""
+    if re.match(r'(?i)(cd|check|verify|navigate|look (?:for|in)|search for the specific|open the finder)\b', option): return False
+    return all(os.path.exists(os.path.expanduser(p.rstrip('.,'))) for p in re.findall(r'(?:~|(?<![\w.])/)[\w./-]+', option))
 def options(req, question, ctx, chat):
     """Turns "which one?" into real choices, as complete requests."""
     sysm = """You help someone use the macOS terminal. Their request was unclear. Give 2 to 4 clearly different, specific versions of the request that they may have meant, as short plain sentences starting with a verb. Use only real folder and file names from the list. Put the safest first. Never invent names."""
     try: got = chat(sysm, f'{ctx}\n\nRequest: {req}\nUnclear: {question}', dict(type='array', items=dict(type='string'), minItems=2, maxItems=4), n=160)
     except Exception: return []
-    return [x for x in dict.fromkeys(g.strip().rstrip('.') for g in got) if 5 < len(x) < 120 and x.lower() != req.lower() and not re.search(r'[|;&$`{}<>]|\s-{1,2}[a-z]|^(rm|find ~|find /|sudo|mv|cp|git|sh|dd)\b', x) and not banned(x)][:4]
+    return [x for x in dict.fromkeys(g.strip().rstrip('.') for g in got) if 5 < len(x) < 120 and x.lower() != req.lower() and not re.search(r'[|;&$`{}<>]|\s-{1,2}[a-z]|^(rm|find ~|find /|sudo|mv|cp|git|sh|dd)\b', x) and not banned(x) and real(x)][:4]
+
+GO = re.compile(r"(?i)^(?:hey |please |can you |could you |i (?:want|wanna|need) (?:to )?|let'?s )*(go|take me|bring me|jump|cd|move|open|switch)\s+(?:in ?to|to|over to|in)?\s*(?:my |the |that )?(.+?)(\s+(?:folder|directory|dir))?(?:\s+(?:in|from|on|inside) (?:my |the )?(?:icloud(?: drive)?|home|mac))?[?.! ]*$")
+def go(req, locate, repo=False):
+    """"Go to the weekly contest folder": (command, None), (None, folders to choose from), (None, []) when there is none, or None when this is something else."""
+    m = GO.match(req)
+    if not m or re.search(r'(?i)\b(and|then|branch|commit|line|version|java|node|python|sleep|website|app|files?|to|into)\b|https?:|\.\w+$', m[2]): return None
+    said, opening = bool(m[3]), m[1].lower() == 'open'
+    if opening and not said or m[1].lower() in ('move', 'switch') and not said or re.fullmatch(r'(?i)back|home|up|here|there|root|desktop|previous|parent|~|/|\.\.|(?:up|back) .*|(?:previous|parent|last|home|root|current|this)', m[2]): return None
+    top = re.match(r'(?i)(?:latest|newest|last|most recent|current) (.+)', m[2]); name = top[1] if top else m[2]
+    at = locate(m[2], True, True) or top and locate(name, True, True); verb = 'open' if opening else 'cd'
+    if at: got = [os.path.abspath(os.path.expanduser(at))]
+    else:
+        got = names.like(name)[:1 if top else None]
+        if not got and not said or got and not said and (repo or len(m[2].split()) < 2): return None
+    return (verb, got, m[2])
+def path(p):
+    p = names.short(p); return '~/' + shlex.quote(p[2:]) if p.startswith('~/') else shlex.quote(p)
+def pick_folder(verb, got, name):
+    """The folder to use, or None to stop."""
+    more = f' (showing {MOST_FOLDERS} of {len(got)}; type more of the name for others)' if len(got) > MOST_FOLDERS else ''
+    show = [names.short(p) for p in got[:MOST_FOLDERS]]
+    a = choose(f'{len(got)} folders match "{name}". Which one?{more}', show)
+    if not a: return None
+    if a in show: return got[show.index(a)]
+    if re.search(r'(?i)\b(latest|newest|last|first|recent|highest)\b', a): return got[0]
+    words = [w for w in names.norm(a).split() if w not in names.ORD]; left = [p for p in got if all(w in names.norm(os.path.basename(p)).split() for w in words)] or [p for p in names.like(a)]
+    if len(left) == 1: return left[0]
+    if left and len(left) < len(got): return pick_folder(verb, left, a)
+    say(f'{Y}\u25cf No folder matches "{a}".{X}'); return None
 
 def same_name(req, where, macdirs):
     """Two folders with the name you used: ask which one."""
@@ -201,6 +243,8 @@ def finish(steps, req, out, show, retry=None, tries=0):
         for s in steps:
             for i in s['info']: say(f'{Y}\u25cf Not sure about this one: {i}{X}')
         if unsure and not any(s['info'] for s in steps): say(f'{Y}\u25cf Not fully sure I understood, so check that this is what you meant{X}')
+        for s in steps:
+            if s['note'] and s.get('how') == 'ports': say(f"{D}{s['note']}{X}")
         for c in cmds:
             say(f'{D}{c}{X}')
             if re.match(rf'(find|du) .*{DATA}', c): say(f'{D}searching the whole Mac, about 30 to 60 seconds{X}')
