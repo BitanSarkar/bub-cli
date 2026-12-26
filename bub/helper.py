@@ -743,7 +743,7 @@ def main():
             return 12
         want = engine.parse(text) if mode == 'plan' else None
         if want: ensure_server(); return agent.model(want)
-        if mode in ('plan', 'fix', 'failed') and engine.current()[0] != 'own': print(f"{D}using {engine.name()}{', so this request leaves your Mac' if engine.cloudy() else ''}{X}")
+        if mode in ('plan', 'fix', 'failed') and engine.current()[0] != 'own': print(f"{D}using {engine.name()}{' (online)' if engine.cloudy() else ''}{X}")
         if mode == 'plan':
             no = agent.not_mine(text)
             if no: print(f'{Y}\u25cf {no}{X}'); return 12

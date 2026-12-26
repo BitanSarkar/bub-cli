@@ -16,7 +16,7 @@ def save(kind, v=''):
     with open(CONF + '.tmp', 'w') as f: f.write("# Which model writes Bub's commands. One of:\n#   own\n#   ollama: qwen3:8b\n#   command: claude -p\n" + (f'{kind}: {v}' if v else 'own') + '\n')
     os.replace(CONF + '.tmp', CONF)
 def name():
-    k, v = current(); v = v.replace('--tools "" ', ''); return "Bub's own model" if k == 'own' else f'{v} (Ollama)' if k == 'ollama' else v
+    k, v = current(); v = re.sub(r' --tools ""| -p$|--model ', '', v); return "Bub's own model" if k == 'own' else f'{v} (Ollama)' if k == 'ollama' else v
 def cloudy(kind=None, v=None):
     """True when requests may leave this Mac."""
     if kind is None: kind, v = current()
@@ -71,6 +71,12 @@ def plain(v):
     v = re.sub(r'\s*(?:2>\s*/dev/null|2>&1)\s*$', '', v.strip()); v = re.sub(r'(["\']?)<(?:your )?(?:prompt|request|question)>\1', '{prompt}', v).strip()
     v = re.sub(r'\s*\{prompt\}$', '', v)  # last is where it goes anyway
     return 'claude --tools "" -p' if v == 'claude -p' else v  # Claude only has to write text here
+def guess(tool):
+    """How an unknown tool takes one prompt, from its own help text."""
+    try: p = subprocess.run([tool, '--help'], capture_output=True, text=True, errors='replace', timeout=15, stdin=subprocess.DEVNULL); t = p.stdout + p.stderr
+    except (OSError, subprocess.TimeoutExpired): return tool
+    m = re.search(r'(?m)^\s*(?:(-p)\b,?\s*)?(--(?:print|prompt))\b', t); return f'{tool} {m[1] or m[2]}' if m else f'{tool} -p' if re.search(r'(?m)^\s*-p\b.*(?:prompt|print)', t) else tool
+def who(cmd): return next((w for t, _, w in KNOWN if cmd.split()[0] == t), 'whoever runs it')
 def parse(req):
     """None, ('which',), ('menu',) or ('set', kind, value)"""
     m = ASKED.match(req.strip())
@@ -84,5 +90,7 @@ def parse(req):
     if not v: return ('menu',)
     first = v.split()[0]; known = next((c for t, c, _ in KNOWN if t == v.lower()), None)
     if known: return ('set', 'command', known)
+    m = re.fullmatch(r'(?i)claude (?:code )?([a-z][\w.-]*)', v)  # bub model claude haiku
+    if m: return ('set', 'command', f'claude --model {m[1]} --tools "" -p')
     if len(v.split()) == 1 and (v in local_models() or ':' in v or not shutil.which(first)): return ('set', 'ollama', v)
-    return ('set', 'command', v)
+    return ('set', 'command', guess(v) if len(v.split()) == 1 else v)

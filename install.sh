@@ -19,11 +19,11 @@ curl -s -m 3 localhost:11434/api/version >/dev/null || { ollama serve &>/dev/nul
 CONF=$HOME_DIR/model.conf; OWN=1
 [[ -f $CONF ]] && grep -qE '^(ollama|command):' $CONF && OWN=
 if [[ -n $OWN && -z $YES && ! -f $CONF ]]; then
-  print "Which model should write the commands?\n  1. Bub's own model: made for this, stays on your Mac, 5.8 GB (default)\n  2. Another Ollama model\n  3. Another command-line tool, such as claude -p (your requests leave this Mac)"
+  print "Which model should write the commands?\n  1. Bub's own model: made for this, stays on your Mac, 5.8 GB (default)\n  2. Another Ollama model\n  3. Another command-line tool, such as claude (your requests leave this Mac)"
   read "PICK?Type 1, 2 or 3 [1]: "
   case $PICK in
     2) ollama list; read "V?Name of the model: "; [[ -n $V ]] || stop "Stopped."; NEW="ollama: $V"; OWN= ;;
-    3) read "V?Command, for example claude -p: "; whence -p ${V%% *} >/dev/null || stop "${V%% *} is not installed."; NEW="command: $V"; OWN= ;;
+    3) read "V?Name of the tool, for example claude: "; whence -p ${V%% *} >/dev/null || stop "${V%% *} is not installed."; NEW="command: $(cd $SRC/bub && python3 -B -c "import engine,sys; print(engine.parse('model ' + sys.argv[1])[2])" "$V")"; OWN= ;;
   esac
 fi
 

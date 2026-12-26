@@ -54,10 +54,10 @@ def model(want):
     if kind == 'ollama' and v not in engine.local_models() and v.removesuffix(':latest') not in engine.local_models():
         say(f'{Y}\u25cf {v} is not on this Mac yet.{X} Download it first with:  ollama pull {v}'); return 12
     if kind == 'command':
-        if not re.fullmatch(r'[^|;&<>`$\n]+', v): say(f'{R}\u25cf Give me one plain command, like:  bub model claude -p{X}'); return 12
+        if not re.fullmatch(r'[^|;&<>`$\n]+', v): say(f'{R}\u25cf Give me one plain command, like:  bub model claude{X}'); return 12
         if not engine.shutil.which(v.split()[0]): say(f'{Y}\u25cf {v.split()[0]} is not installed on this Mac.{X}'); return 12
     if engine.cloudy(kind, v):
-        say(f'{Y}\u25cf With this model, some things leave your Mac:{X} your request, the names of files and folders where you are and of the main folders in your home, your branch names, the first line of a CSV you name, and the error when a command fails.\n  {D}It may also cost money or count towards your plan. My rules decide what I run, but not what that tool does by itself.{X}')
+        say(f"{Y}\u25cf {v.split()[0]} {'works' if kind == 'ollama' or v.split()[0] in [t for t, _, _ in engine.KNOWN] else 'may work'} online.{X} It gets your request, some file, folder and branch names, any error, and the first line of a CSV you name.\n  {D}It goes to {engine.who(v) if kind == 'command' else 'Ollama'} and may use up your plan. I still ask before changing anything.{X}")
         if confirm("change", None) != 'run': say('Nothing was changed.'); return 12
     engine.save(kind, v); say(f'{G}\u25cf Now using {engine.name()}.{X}' + ('' if kind == 'own' else f' {D}To go back: bub model own{X}')); return 12
 
