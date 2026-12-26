@@ -18,8 +18,6 @@ Run it? y yes, e edit, Enter stops:
 ```
 
 > **Status: early.** Bub has only been used on one Mac so far. Read a command before you say yes to it.
->
-> **The model file is still being uploaded.** Until it is there, the installer can only finish if you choose another model.
 
 ## What Bub may do
 
