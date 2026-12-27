@@ -23,14 +23,21 @@ Run it? y yes, e edit, Enter stops:
 
 Plain code enforces these rules, not the model.
 
-| Level | Examples | Rule |
-|---|---|---|
-| Look | find files, sizes, git status, ports | runs alone, in a macOS sandbox that blocks writing and the internet |
-| Change | move, rename, commit, install | shows the command and waits for `y` |
-| Risky | delete for good, `sudo`, force push | explains, and waits for the word `yes` |
-| Never | erase disks, delete your home folder, turn off Mac security, read passwords or keys | refuses and says why |
+| Risk | What | Examples | What Bub does |
+|---|---|---|---|
+| 0 | only looks | find files, sizes, git status | runs alone, in a macOS sandbox that blocks writing and the internet |
+| 1 | makes something new | new folder, copy, zip | shows the command and waits for `y` |
+| 2 | moves or renames | move to the Trash, commit | `y` |
+| 3 | installs or sets something | `brew install`, a Mac setting | `y`, and says exactly what happens |
+| 4 | stops or changes one thing | close an app, `git push`, edit a file directly | `y`, and says exactly what happens |
+| 5 | replaces something, or uses `sudo` | write over a file that exists | says if it can be undone, waits for the word `yes` |
+| 6 | deletes for good | `rm`, empty the Trash, restart the Mac | the same |
+| 7 | loses a lot of work | delete a folder, `git reset --hard` | the same, louder |
+| 8 | touches your safety or other people | show passwords, turn off a protection, scripts from the internet, force push | a big red box, waits for the word `yes` |
+| 9 | hits everything you have | close every app, erase a USB stick, delete all your Documents | a big red box, waits for the word `yes` |
+| 10 | always harmful | delete your home folder or macOS, erase the disk your Mac runs from, freeze the Mac | **always refuses** |
 
-Anything Bub does not recognise counts as a change. The "never" list catches known dangerous patterns, not every possible one, so your own `y` is the real safeguard. You can add stricter rules in `~/.bub-cli/scope.md`.
+Anything Bub does not recognise counts as a change. The grades come from known patterns, so they cannot catch everything. Read a command before you say yes to it. You can add stricter rules in `~/.bub-cli/scope.md`.
 
 ## Install
 

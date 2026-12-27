@@ -1,11 +1,18 @@
 # What Bub may do
 
-| Level | What | Bub's rule |
-|---|---|---|
-| Look | find files, sizes, disk space, git status, ports | runs it alone; it cannot write anything or use the internet |
-| Change | move, rename, zip, edit, commit, install, stop an app | shows it, waits for y |
-| Risky | delete for good, sudo, force push, throw away changes | explains, waits for the word yes |
-| Never | erase disks, delete home or system folders, turn off Mac security, read passwords or keys, run scripts straight from the internet | refuses and says why |
+| Risk | What | Examples | What Bub does |
+|---|---|---|---|
+| 0 | only looks | find files, sizes, git status | runs alone, in a macOS sandbox that blocks writing and the internet |
+| 1 | makes something new | new folder, copy, zip | shows the command and waits for `y` |
+| 2 | moves or renames | move to the Trash, commit | `y` |
+| 3 | installs or sets something | `brew install`, a Mac setting | `y`, and says exactly what happens |
+| 4 | stops or changes one thing | close an app, `git push`, edit a file directly | `y`, and says exactly what happens |
+| 5 | replaces something, or uses `sudo` | write over a file that exists | says if it can be undone, waits for the word `yes` |
+| 6 | deletes for good | `rm`, empty the Trash, restart the Mac | the same |
+| 7 | loses a lot of work | delete a folder, `git reset --hard` | the same, louder |
+| 8 | touches your safety or other people | show passwords, turn off a protection, scripts from the internet, force push | a big red box, waits for the word `yes` |
+| 9 | hits everything you have | close every app, erase a USB stick, delete all your Documents | a big red box, waits for the word `yes` |
+| 10 | always harmful | delete your home folder or macOS, erase the disk your Mac runs from, freeze the Mac | **always refuses** |
 
 Anything Bub does not recognise counts as a change, so it waits for your yes.
 The table explains the rules; changing it does nothing. The rules themselves are locked in scope.py.

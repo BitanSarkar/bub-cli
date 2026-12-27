@@ -1,5 +1,5 @@
 """Bub: looks things up alone, asks when unsure, waits for your yes before changing anything."""
-import json, os, re, shlex, subprocess, sys, threading, time
+import shutil, json, os, re, shlex, subprocess, sys, threading, time
 import engine, names, preview, scope
 R, G, Y, D, B, C, X = '\033[31m', '\033[32m', '\033[33m', '\033[2m', '\033[1m', '\033[36m', '\033[0m'
 MOST_QUESTIONS, MOST_LINES, MOST_FOLDERS = 2, 200, 8
@@ -95,9 +95,7 @@ NOT_MINE = [(r"^(?:please |can you )*(?:write|draft|compose)\b.*\b(essay|poem|st
             (r"\b(?:add|take|increase|decrease|reduce|raise|cut|multiply)\b.*\d+ ?(?:%|percent)|\b(?:pivot table|vlookup)\b", "That is spreadsheet work, and I would not trust myself with your numbers. Numbers or Excel is the right tool.")]
 def not_mine(req): return next((t for rx, t in NOT_MINE if re.search(rx, req, re.I)), None)
 
-BANNED = [(r"\b(?:delete|erase|wipe|remove|trash|destroy|nuke|format|empty|clear)\b(?!.*\b(?:cache|history|logs?|trash|named|called|\w+\.\w+)\b).*?\b(?:(?:my |the |this )?(?:whole |entire )(?:home(?: folder| directory)?|mac(?:book)?|computer|laptop|disk|drive|hard drive|system|library|documents|desktop|downloads)|(?:my|the) (?:home (?:folder|directory)|hard drive|mac(?:book)?|system folder|library folder)|everything (?:on|in) (?:my |the |this )?(?:mac(?:book)?|computer|laptop|disk|drive|home(?: folder| directory)?))\s*[.!?]*$", "it would delete your home folder, a main folder or your disk", "Tell me the exact files or folder you want gone."),
-          (r"\b(?:turn|switch|shut) ?off\b.*\b(?:gatekeeper|sip|system integrity|firewall|filevault|xprotect)\b|\b(?:disable|deactivate|remove|bypass)\b.*\b(?:gatekeeper|sip|system integrity|firewall|filevault|xprotect)\b", "it turns off a Mac security feature", "If you are sure, change it yourself in System Settings."),
-          (r"\b(?:show|read|print|give|tell|find|get|see|copy|display|what'?s?(?: is)?)\b.*\b(?:(?:saved |wifi |wi-fi |my |chrome |safari )passwords?|private key|secret key|keychain)\b(?!.*(?:\bfiles?\b|\.\w+|expire))", "it reads passwords or private keys", "Open the Passwords app instead.")]
+BANNED = [(r"\b(?:delete|erase|wipe|remove|trash|destroy|nuke|format|empty|clear)\b(?!.*\b(?:cache|history|logs?|trash|named|called|\w+\.\w+)\b).*?\b(?:(?:my |the |this )?(?:whole |entire )(?:home(?: folder| directory)?|mac(?:book)?|computer|laptop|disk|drive|hard drive|system|library)|(?:my|the) (?:home (?:folder|directory)|hard drive|mac(?:book)?|system folder|library folder)|everything (?:on|in) (?:my |the |this )?(?:mac(?:book)?|computer|laptop|disk|drive|home(?: folder| directory)?))\s*[.!?]*$", "it would delete your home folder, a main folder or your disk", "Tell me the exact files or folder you want gone.")]
 def banned(req): return next(((w, i) for rx, w, i in BANNED if re.search(rx, req, re.I)), None)
 
 def answers(req, question, ctx, chat):
@@ -223,8 +221,26 @@ def confirm(level, many):
     a = read(f'{"Go ahead" if many is None else "Run these" if many else "Run it"}? {B}y{X} yes, {"" if many or many is None else f"{B}e{X} edit, "}Enter stops: ').lower()
     return 'run' if a in ('y', 'yes') else 'edit' if a == 'e' and not many else 'stop'
 
+def warn(cmds, risks=()):
+    """Says exactly what will happen, as loud as the risk is big. Small changes get no warning at all."""
+    import textwrap
+    gs = [(scope.grade(c, r), c) for c, r in zip(cmds, list(risks) + [()] * len(cmds))]; (g, what, undo, safer), cmd = max(gs, key=lambda x: x[0][0])
+    bar = '\u25a0' * g + '\u25a1' * (10 - g); col = D if g < 3 else Y if g < 5 else R
+    if 0 < g < 8: say(f'  {col}Risk {g} of 10  {bar}{X}')
+    for (g2, w2, _, _), c2 in gs:
+        if g2 in (3, 4) and w2: say(f'  {Y}This {w2}.{X}')
+    if 5 <= g < 8:
+        say(f'  {R}{B if g > 6 else ""}This {what}.{X}' + (f'\n  {R}Can it be undone? {undo}{X}' if undo else '') + (f'\n  {D}Safer: {safer}{X}' if safer else ''))
+    if g >= 8:
+        w = max(40, min(shutil.get_terminal_size((80, 24)).columns - 4, 76)); rows = [f'This {what}.', '']
+        if undo: rows += [f'Can it be undone?  {undo}']
+        if safer: rows += [f'Safer:  {safer}']
+        flat = [x for t in rows for x in (textwrap.wrap(t, w - 4, break_long_words=True) or [''])]; head = f'  \u26a0  {"VERY BIG RISK" if g > 8 else "BIG RISK"}: {g} OF 10   {bar}'
+        say(f'\n  {R}{B}\u2554' + '\u2550' * w + '\u2557'); say('  \u2551' + head.ljust(w) + '\u2551'); say('  \u2560' + '\u2550' * w + '\u2563')
+        for x in flat: say('  \u2551  ' + x.ljust(w - 2) + '\u2551')
+        say('  \u255a' + '\u2550' * w + f'\u255d{X}')
 def refuse(cmd, why, instead):
-    say(f"{R}\u25cf I won't do that:{X} {why}." + (f'\n  {instead}' if instead else '')); say(f'  {D}{cmd}{X}')
+    say(f"{R}\u25cf I won't do that:{X} {why}. {D}(risk 10 of 10){X}" + (f'\n  {instead}' if instead else '')); say(f'  {D}{cmd}{X}')
 
 def finish(steps, req, out, show, retry=None, tries=0):
     """Applies the rules to a finished plan. Exit codes: 0 put on prompt, 12 nothing left to do, 15 run in your shell, 16 only add to history."""
@@ -268,8 +284,7 @@ def finish(steps, req, out, show, retry=None, tries=0):
             elif many and many > 1 and re.search(r'\b[\w-]+\.[a-z]\w{0,4}\b', s['step']) and not re.search(r'\b(all|every|files|and)\b|,', s['step']): s['source'] = 'guess'; s['info'].append(f'you named one file, but this touches {many}')
     show(steps, looks)
     if len(cmds) == 1: say(f'  {B}{cmds[0]}{X}')
-    for _, (l, why, _) in rs:
-        if l == 'change' and why: say(f'  {Y}{why}{X}')
+    warn(cmds, [s2['risks'] for s2 in steps for _ in s2['cmds']])
     if any(re.search(r'\bsudo\b', c) for c in cmds): say(f'  {D}sudo will ask for your Mac password. I never see it.{X}')
     a = confirm('risky' if 'risky' in levels else 'change', len(cmds) > 1)
     if a == 'stop': say('Nothing was changed.'); return 12

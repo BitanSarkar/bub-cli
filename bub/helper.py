@@ -704,8 +704,7 @@ def show(steps, looks=()):
             if multi: print(f'  {n}. {B}{c}{X}')
             for l in (looks[n-1][0] if len(looks) >= n else []): print(f'  {C}{l}{X}')
         for i in s['info']: print(f'  {Y}{i}{X}')
-        if s['risks']: print(f"  {R}{B}Warning:{X}{R} {', '.join(s['risks'])}{X}" + (f"{R}. {s['note']}{X}" if s['note'] else ''))
-        elif s['note']: print(f"  {D}{s['note']}{X}")
+        if s['note']: print(f"  {D}{s['note']}{X}")
 
 def repair(req, was, wrong):
     """One corrected command, given what went wrong. A command the error message itself suggests comes first."""
