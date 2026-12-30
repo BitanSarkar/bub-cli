@@ -691,6 +691,8 @@ def guide_tips(q, entries, vec, most=3):
 def may(req, take=''):
     """The first door: a request that Bub does not do ends here, before anything is looked up, thought or written."""
     import refuse, screen
+    to = None if take else agent.go(req, locate, in_repo())
+    if to and to[1]: return  # only going to a folder that is on this Mac: this never becomes more than a cd
     screen.think('may')
     try: brain_up(); refuse.check(req, take)
     finally: screen.think()
