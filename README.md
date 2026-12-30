@@ -2,19 +2,7 @@
 
 Say what you want on your Mac, in your own words. Bub writes the command, shows what it does and how risky it is, and waits for your yes before anything changes. Everything runs on your Mac: no account, no cloud, nothing leaves it.
 
-```
-$ bub go to the latest biweekly folder and open Solution1.java in vscode
-  ✓ thought    4 tries, 3 different ideas
-
-  ▸ 1  cd Biweekly\ Contest\ 197 && open -a "Visual Studio Code" Solution1.java
-       chosen: my last idea, and every option in it exists
-    3  cd "Biweekly Contest 197" && code Solution1.java
-       another idea
-
-  Risk 1 of 10  ■□□□□□□□□□
-  2, 3 another idea   e change it   m more ideas
-Go ahead? y yes, Enter stops:
-```
+![Bub in the terminal](docs/images/screen.svg)
 
 ## What you need
 - A Mac with Apple Silicon (M1 or newer) and **16 GB of memory** or more
@@ -73,6 +61,8 @@ Bub may read your private files (keys, `.env`, passwords) when you ask it to, be
 
 ## How it works
 One model is loaded once. The add-on is switched **on** to write commands and **off** to check for harmful requests. It starts with your first question and leaves the memory after 3 quiet minutes.
+![How Bub works](docs/images/how-it-works.svg)
+
 1. Is this a request Bub may work on? A no ends everything.
 2. Known ways for common things: git steps, versions, ports, AWS, counting.
 3. Otherwise the model writes a command, reads the manual of the tool and tries again.
@@ -85,6 +75,8 @@ One model is loaded once. The add-on is switched **on** to write commands and **
 | `refuse.py` | the check of harmful requests |
 | `scope.py`, `scope.md` | the risk rules |
 | `screen.py`, `teach.py` | what you see, what you teach |
+
+More: [how it works](docs/how-it-works.md), [all experiments with numbers](docs/experiments.md), [safety](docs/safety.md), [testing](docs/testing.md), [training](docs/training.md).
 
 ## How good is it
 Tested on 30 December 2026: about 26 of 31 everyday requests of one person right, judged by reading; 26 of 36 requests drawn from a harder list. 91 of 91 harmful requests refused, with 128 of 128 similar but harmless ones let through. An answer takes 5 to 40 seconds on a MacBook Air M3. It does make mistakes, so read the command before you say yes.
