@@ -96,6 +96,10 @@ Bub's own model is the default. You can let another one write the commands, at a
 | `bub which model are you` | which one is in use |
 
 **An online model gets** your request, some file, folder and branch names, error messages, and the first line of a CSV you name. Bub says so before it switches, and shows "asking claude (online)" each time. Your request may then use up your plan there, and what you ask no longer stays on your Mac, so go back to `own` for keys and passwords.
+**Bub's add-on belongs to its own model only.** Other models write commands without it. They still get your folder, your index, the manuals and all checks, but we did not measure how good they are.
+
+> **Warning: another Ollama model means two big models in memory.** Bub's own model stays loaded for the check of harmful requests. On a Mac with 16 GB use only small ones (up to about 4 GB), or an online model. With Bub's own model there is always just one.
+
 Everything else stays the same: the check of harmful requests still runs on your Mac with Bub's own model, and the same fixed rules grade every command.
 
 ### Forbid it
