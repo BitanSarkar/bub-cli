@@ -688,10 +688,16 @@ def guide_tips(q, entries, vec, most=3):
     except Exception: return []
     return [f"{entries[i]['h'][0]} => {' && '.join(entries[i]['c'])}"[:230] for s, i in hits if s >= .55]
 
+def going(req):
+    """Where a sentence like "go to the shop folder" leads: also for folders with a dot in the name, like shop.com, when they are on this Mac."""
+    to = agent.go(req, locate, in_repo())
+    if to: return to
+    m = agent.GO.match(req); got = [p for p in names.look(m[2], True) if os.path.isdir(p)] if m and re.search(r'\w\.\w+$', m[2]) else []
+    return ('open' if m[1].lower() == 'open' else 'cd', got, m[2]) if got else None
 def may(req, take=''):
     """The first door: a request that Bub does not do ends here, before anything is looked up, thought or written."""
     import refuse, screen
-    to = None if take else agent.go(req, locate, in_repo())
+    to = None if take else going(req)
     if to and to[1]: return  # only going to a folder that is on this Mac: this never becomes more than a cd
     screen.think('may')
     try: brain_up(); refuse.check(req, take)
@@ -1099,7 +1105,7 @@ def main():
                     a = agent.choose(v['ask'], v['options']); asked += 1
                     if not a: return 12
                     req = a if a in v['options'] else v['options'][0] if 'install' in a.lower() and v['options'][0].startswith('install') else f'{req} {a}'
-                to = agent.go(req, locate, in_repo())
+                to = going(req)
                 if to:
                     verb, got, name = to
                     if not got: print(f'{Y}\u25cf I found no folder like "{name}"{X} in your home folder or iCloud Drive.\n  {D}If it is new, say: bub update your index{X}'); return 12
