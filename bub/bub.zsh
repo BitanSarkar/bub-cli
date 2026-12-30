@@ -74,7 +74,7 @@ _th_ask() {  # the Enter key puts your words in _TH_REQ first, so quotes and ? a
 }
 for _th_n in $_TH_NAMES; do functions[$_th_n]=$functions[_th_ask]; done; unset _th_n
 fix() { _th_run fix "$*" }
-bub-cli() {                                 # Bub itself: stop, status, update, index, uninstall
+bub-cli() {                                 # Bub itself: stop, status, update, index, guide, answers, uninstall
   case $1 in
     stop) python3 $TH_DIR/brain.py stop; print "Bub's model has left the memory. It comes back with your next question." ;;
     status)
@@ -84,9 +84,11 @@ bub-cli() {                                 # Bub itself: stop, status, update, 
       [[ -d $TH_DIR/source/.git ]] && print "version    $(git -C $TH_DIR/source log -1 --format='%h, %cd' --date=short)"
       print "learned    $(grep -c '^[^#].* => ' $TH_DIR/my-answers.md 2>/dev/null || true)" ;;
     update) curl -fsSL https://raw.githubusercontent.com/BitanSarkar/bub-cli/main/get.sh | BUB_HOME=$TH_DIR zsh -s -- ${@:2} ;;
-    index) python3 $TH_DIR/index.py --talk ;;
+    index) if [[ $2 == update ]]; then python3 $TH_DIR/index.py --talk; else python3 $TH_DIR/index.py --show ${@:2}; fi ;;
+    guide) open -t $TH_GUIDE; print "The guide is open. One line per task:  what you want => command. Saved changes count from your next question on." ;;
+    answers) [[ -f $TH_DIR/my-answers.md ]] && open -t $TH_DIR/my-answers.md || print "You have not taught Bub anything yet. Like this:  bub learn show my disk use df -h" ;;
     uninstall) BUB_HOME=$TH_DIR $TH_DIR/uninstall.sh ${@:2} ;;
-    *) print "bub-cli stop        take the model out of the memory now\nbub-cli status      is the model running, which one writes, where Bub lives\nbub-cli update      get the newest version, what you taught it stays\nbub-cli index       look at your folders, apps and tools again\nbub-cli uninstall   remove Bub\n\nTo ask something:   bub show the biggest files in my downloads"
+    *) print "bub-cli stop        take the model out of the memory now\nbub-cli status      is the model running, which one writes, where Bub lives\nbub-cli update      get the newest version, what you taught it stays\nbub-cli index       what Bub knows about this Mac;  bub-cli index shop  finds everything called shop\nbub-cli index update  look at your folders, apps and tools again\nbub-cli guide       open the guide with its ready answers, to change it\nbub-cli answers     open what you taught it, to change it\nbub-cli uninstall   remove Bub\n\nTo ask something:   bub show the biggest files in my downloads"
        [[ -z $1 || $1 == (help|-h|--help) ]] ;;
   esac
 }

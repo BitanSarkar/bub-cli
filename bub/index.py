@@ -34,4 +34,22 @@ def run(talk=False):
 
 def background():
     subprocess.Popen([sys.executable, os.path.abspath(__file__)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-if __name__ == '__main__': sys.exit(run('--talk' in sys.argv))
+def show(word=''):
+    """What the index knows: numbers and examples, or everything that is called like this word."""
+    import names, manual, versions
+    d = last(); I = names.index(); w = names.norm(word); D, X = ('\033[2m', '\033[0m') if sys.stdout.isatty() else ('', '')
+    paths = sorted({(p, bool(f)) for k, L in I.items() if w in k for p, f in L if os.path.exists(p)}, key=lambda z: (not z[1], z[0].count('/'), z[0].lower())); T = {n: v for n, v in manual.tools().items() if word.lower() in n.lower() or word and word.lower() in v[1].lower()}
+    try: A = sorted({l[4:].split(' | ')[0].strip() for l in open(manual.LIST) if l.startswith('app:') and word.lower() in l.lower()}, key=str.lower)
+    except OSError: A = []
+    rows = [('folders', [names.short(p) for p, f in paths if f]), ('files', [names.short(p) for p, f in paths if not f]), ('apps', A), ('tools', [f'{n}{D}  {v[1]}{X}' if v[1] else n for n, v in sorted(T.items(), key=lambda z: (not z[0].lower().startswith(word.lower()), z[0]))])]
+    if not word:
+        print(f"Index of {ago(d['made'])}. Names only, and only on this Mac.\n" if d else 'There is no index yet. Make one with: bub-cli index update\n')
+        for n, L in rows: print(f'{n:8} {len(L):6,}   {D}for example{X} ' + ', '.join(x.split('\033')[0].split('  ')[0] for x in L[:3]) if L else f'{n:8}      0')
+        print('versions          ' + '; '.join(f"{t} {', '.join(V)}" for t in ('java', 'node', 'maven', 'gradle') if (V := versions.installed(t)))); print('\nSearch it:  bub-cli index NAME      Look again:  bub-cli index update'); return 0
+    for n, L in rows:
+        if L: print(f'{n} ({len(L)})'); print('\n'.join('  ' + x for x in L[:15]) + (f'\n  {D}and {len(L) - 15} more{X}' if len(L) > 15 else ''))
+    if not any(L for _, L in rows): print(f'Nothing is called like "{word}". Is it new? Then:  bub-cli index update'); return 1
+    return 0
+if __name__ == '__main__':
+    if '--show' in sys.argv: sys.exit(show(' '.join(sys.argv[sys.argv.index('--show') + 1:]).strip()))
+    sys.exit(run('--talk' in sys.argv))

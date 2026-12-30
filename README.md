@@ -78,7 +78,11 @@ Afterwards: **`better`** shows the ideas for your last question again, **`fix it
 | `bub-cli status` | is the model running, which one writes the commands, where Bub lives |
 | `bub-cli stop` | takes the model out of the memory now |
 | `bub-cli update` | gets the newest version |
-| `bub-cli index` | looks at your folders, apps and tools again |
+| `bub-cli index` | shows what Bub knows about your Mac: folders, files, apps, tools, versions |
+| `bub-cli index shop` | finds everything in it that is called like "shop" |
+| `bub-cli index update` | looks at your Mac again |
+| `bub-cli guide` | opens the guide with ready answers, so you can add or change lines |
+| `bub-cli answers` | opens what you taught it |
 | `bub-cli uninstall` | removes Bub |
 
 ### Teach it
@@ -136,7 +140,7 @@ One 9B model is loaded once. A small add-on is switched **on** to write commands
 | "my model is not on this Mac" | start the installation line again |
 | nothing happens after `bub` | open a new terminal tab |
 | the model should leave the memory now | `bub-cli stop` |
-| new apps or folders are not known | `bub-cli index` |
+| new apps or folders are not known | `bub-cli index update` |
 
 ## Update and remove
 Update: `bub-cli update`. What you taught it stays.
