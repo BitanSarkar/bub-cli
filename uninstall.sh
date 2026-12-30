@@ -9,4 +9,4 @@ new = '\n'.join(l for l in old.split('\n') if l.strip() != '# bub-cli' and 'bub-
 if new != old: open(p, 'w').write(new)
 P
 [[ -d $HOME_DIR ]] && mkdir -p ~/.Trash && mv -n $HOME_DIR ~/.Trash/bub-cli-$(date +%Y%m%d-%H%M%S)
-print "Bub is gone. The models are still there. To delete them too:\n  ollama rm bub-cli nomic-embed-text"
+print "Bub is gone. The models are still there. To delete them too:\n  ollama rm qwen3.5-9b-plain nomic-embed-text"
