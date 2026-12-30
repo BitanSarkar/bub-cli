@@ -101,4 +101,5 @@ Remove: `~/.bub-cli/uninstall.sh`, then `ollama rm qwen3.5-9b-plain nomic-embed-
 Work in `~/.bub-cli/source/bub`, take your change over with `~/.bub-cli/source/install.sh --yes`, and run the tests: `for t in tests/test_*.py; do python3 $t | tail -1; done`
 
 ## Licenses
+Training data: [Bitan/bub-commands](https://huggingface.co/datasets/Bitan/bub-commands), each line names its source.
 Bub: see `LICENSE`. The base model is Qwen3.5-9B by Alibaba (Apache 2.0), in the version packed by Unsloth.
