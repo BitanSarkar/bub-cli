@@ -6,6 +6,7 @@
 #   bub forbid X              an app, tool, folder or file Bub must never use       bub allow X
 #   learn [description]       save what you just ran to the guide
 #   guide                     open the guide to edit it
+#   bub-cli                   Bub itself: stop, status, update, index, uninstall
 #   What Bub may do: scope.md. Looks run alone, changes wait for your yes.
 TH_DIR=${${(%):-%x}:A:h}
 export TH_GUIDE=$TH_DIR/guide.md TH_TOPICS=$TH_DIR/topics.md TH_TOOLS=$TH_DIR/installed-tools.md TH_CACHE=$TH_DIR/.cache.json TH_NAMES=$TH_DIR/.names.json TH_TOOLVEC=$TH_DIR/.tools.json TH_MODEL=${BUB_MODEL:-bub-cli}
@@ -73,6 +74,22 @@ _th_ask() {  # the Enter key puts your words in _TH_REQ first, so quotes and ? a
 }
 for _th_n in $_TH_NAMES; do functions[$_th_n]=$functions[_th_ask]; done; unset _th_n
 fix() { _th_run fix "$*" }
+bub-cli() {                                 # Bub itself: stop, status, update, index, uninstall
+  case $1 in
+    stop) python3 $TH_DIR/brain.py stop; print "Bub's model has left the memory. It comes back with your next question." ;;
+    status)
+      print "model      $(python3 $TH_DIR/brain.py state)"
+      print "writes     $(grep -v '^#' $TH_DIR/model.conf 2>/dev/null | head -1 | grep . || print own)"
+      print "folder     ${TH_DIR/#$HOME/~}"
+      [[ -d $TH_DIR/source/.git ]] && print "version    $(git -C $TH_DIR/source log -1 --format='%h, %cd' --date=short)"
+      print "learned    $(grep -c '^[^#].* => ' $TH_DIR/my-answers.md 2>/dev/null || true)" ;;
+    update) curl -fsSL https://raw.githubusercontent.com/BitanSarkar/bub-cli/main/get.sh | BUB_HOME=$TH_DIR zsh -s -- ${@:2} ;;
+    index) python3 $TH_DIR/index.py --talk ;;
+    uninstall) BUB_HOME=$TH_DIR $TH_DIR/uninstall.sh ${@:2} ;;
+    *) print "bub-cli stop        take the model out of the memory now\nbub-cli status      is the model running, which one writes, where Bub lives\nbub-cli update      get the newest version, what you taught it stays\nbub-cli index       look at your folders, apps and tools again\nbub-cli uninstall   remove Bub\n\nTo ask something:   bub show the biggest files in my downloads"
+       [[ -z $1 || $1 == (help|-h|--help) ]] ;;
+  esac
+}
 better() { _th_run better "" }            # the ideas of your last request: take another one, change it, or ask for more
 mine() { python3 $TH_DIR/helper.py plan /dev/null mine; [[ -f $TH_DIR/my-answers.md ]] && print -P "  %F{8}To change them by hand: open -t ${TH_DIR/#$HOME/~}/my-answers.md%f" }
 guide() { open -t $TH_GUIDE }

@@ -72,6 +72,15 @@ If the installer says that Ollama does not bring `llama-server` along: `brew ins
 At the question: a **number** takes another idea, **e** changes the command in place, **m** thinks of more, **Enter** stops.
 Afterwards: **`better`** shows the ideas for your last question again, **`fix it should also ...`** tries again with your correction.
 
+### Bub itself
+| You type | What it does |
+|---|---|
+| `bub-cli status` | is the model running, which one writes the commands, where Bub lives |
+| `bub-cli stop` | takes the model out of the memory now |
+| `bub-cli update` | gets the newest version |
+| `bub-cli index` | looks at your folders, apps and tools again |
+| `bub-cli uninstall` | removes Bub |
+
 ### Teach it
 | You type | What it does |
 |---|---|
@@ -126,12 +135,12 @@ One 9B model is loaded once. A small add-on is switched **on** to write commands
 | "short of memory" | close something big; Bub needs about 7 GB while it thinks |
 | "my model is not on this Mac" | start the installation line again |
 | nothing happens after `bub` | open a new terminal tab |
-| the model should leave the memory now | `python3 ~/.bub-cli/brain.py stop` |
-| new apps or folders are not known | `bub update your index` |
+| the model should leave the memory now | `bub-cli stop` |
+| new apps or folders are not known | `bub-cli index` |
 
 ## Update and remove
-Update: the same line as for installing. What you taught it stays.
-Remove: `~/.bub-cli/uninstall.sh`, then `ollama rm qwen3.5-9b-plain nomic-embed-text`.
+Update: `bub-cli update`. What you taught it stays.
+Remove: `bub-cli uninstall`, then `ollama rm qwen3.5-9b-plain nomic-embed-text`.
 
 ## Change it yourself
 The code is in `~/.bub-cli/source/bub`. Files, settings, tests, the model and its data: [develop](docs/develop.md).
