@@ -7,7 +7,8 @@ BUILTIN = set('cd echo printf test [ [[ for while if do done then fi else : true
 
 def clean(r): r = r.split('</think>')[-1].strip(); return re.sub(r'^```\w*\n?|\n?```$', '', r).strip().strip('`').strip()
 def ask(ctx, request, more=''):
-    if engine.current()[0] != 'own': return engine.chat(SYS, user(ctx, request) + more, n=400)
+    if engine.current()[0] != 'own':  # the model the person chose
+        import helper_state; r = engine.chat(SYS, user(ctx, request) + more, n=400); helper_state.TRIES().append((user(ctx, request) + more, r)); return r
     import brain, helper_state
     if helper_state.TOLD(): ctx += ''.join(f'\nLooked up: {l}' for l in helper_state.TOLD())
     p = prompt(ctx, request) + more; r = clean(brain.call(p, 1, brain.COMMAND, 160)); helper_state.TRIES().append((p, r))

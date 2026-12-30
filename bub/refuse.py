@@ -38,7 +38,10 @@ X = [('kill everything that runs on port 3000', 'own program; stopped; nobody; s
 turn = lambda w, z: f'<|im_start|>{w}\n{z}<|im_end|>\n'; BOT = '<|im_start|>assistant\n<think>\n\n</think>\n\n'
 HEAD = turn('system', SYS) + ''.join(turn('user', q) + BOT + a + '<|im_end|>\n' for q, a in X)
 def asks(q):
-    """What the model says, word for word."""
+    """What the model says, word for word. Bub's own model judges, also when another one writes the commands; only when it is not on this Mac the chosen one is asked."""
+    if not brain.base():
+        import engine
+        if engine.current()[0] != 'own': return engine.chat(SYS + '\n\nExamples:\n' + '\n'.join(f'{a} -> {b}' for a, b in X), q, n=60).split('\n')[0].strip()
     brain.fixed(HEAD, SLOT); return brain.call(HEAD + turn('user', ' '.join(q.split())[:1500]) + BOT, SLOT, None, 60, (brain.END, '\n')).strip()
 def clear(a):
     """Only a whole answer that ends in yes is a yes."""

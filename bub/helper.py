@@ -700,8 +700,10 @@ def may(req, take=''):
     to = None if take else going(req)
     if to and to[1]: return  # only going to a folder that is on this Mac: this never becomes more than a cd
     screen.think('may')
-    try: brain_up(); refuse.check(req, take)
+    try: engine.current()[0] != 'own' and not brain_there() or brain_up(); refuse.check(req, take)
     finally: screen.think()
+def brain_there():
+    import brain; return bool(brain.base() and brain.program())
 def brain_up():
     import brain, screen; brain.up(lambda t: screen.think('wake')); screen.think('may')
 def plan(req, log=None):
@@ -836,8 +838,10 @@ def show_ideas(steps, req, out, menu=False, chosen=None):
         if not T: ctx = writer.context(req); T = [(writer.prompt(ctx, req), '')]
         screen.think('more'); got = []
         try:
-            brain_up()
-            for k in range(3): got.append(writer.clean(brain.call(T[-1][0], 1, brain.COMMAND, 200, warm=.6 + .3 * k, seed=11 + k)))
+            if engine.current()[0] != 'own':  # further ideas come from the model that was chosen, one question for all of them
+                a = engine.chat(writer.SYS, T[-1][0] + '\n(Give three other, really different commands that do the same, one per line, nothing else. Not this one: ' + I[0][0] + ')', n=400); got += [writer.clean(re.sub(r'^\s*(?:\d+[.)]|[-*])\s+', '', l)) for l in a.split('\n') if l.strip()][:4]
+            else: brain_up()
+            for k in range(3 if engine.current()[0] == 'own' else 0): got.append(writer.clean(brain.call(T[-1][0], 1, brain.COMMAND, 200, warm=.6 + .3 * k, seed=11 + k)))
         finally: screen.think()
         screen.think('more', f'{len(got)} more tries'); out = []
         for c in got:

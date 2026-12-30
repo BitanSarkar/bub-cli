@@ -53,5 +53,8 @@ The base model is loaded once by `llama-server`. The add-on is a LoRA of 401 MB 
 - Three places in the model's memory keep what does not change, such as the instructions of the first door, so they are read only once.
 - Bub starts the model at the first question, does not load it when macOS reports a shortage of memory, and stops it after 3 quiet minutes.
 
+## Another model
+`bub model ...` changes only who writes the commands (`model.conf`, one line: `own`, `ollama: NAME` or `command: PROGRAM`). A command line tool is started in an empty folder and gets the prompt as text, so it does not see your project. The first door stays with Bub's own model. Only when that is not installed, the chosen one is asked. The second door never depends on a model.
+
 ## The index
 Bub notes the names of your folders, files, apps, tools and versions, about 4 seconds of work, and refreshes it quietly every 3 hours. That is how "the shop folder" becomes a real path. It holds names only and never leaves the Mac.

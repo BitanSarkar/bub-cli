@@ -23,6 +23,7 @@ bub which programs use the most memory
 | You find a better command | it remembers it for good | usually not | no |
 | Things it must never touch | `bub forbid docker` | differs | no |
 | Costs | none | subscription or per use | none |
+| Change the model | `bub model`, also to a cloud one | no | by hand |
 
 Large cloud models know more than a 9B model. If a request has no private side and needs a lot of knowledge, they are the better choice. Bub is for the daily work on your own Mac.
 
@@ -80,6 +81,20 @@ Afterwards: **`better`** shows the ideas for your last question again, **`fix it
 | `bub mine` / `bub forget show my disk` | shows everything / forgets one |
 
 When you pick or change a command, Bub remembers it by itself, and forgets it again if it fails. All of it is in `~/.bub-cli/my-answers.md`, plain text. Copy this file to your other Mac to take it along.
+
+### Choose the model
+Bub's own model is the default. You can let another one write the commands, at any time:
+
+| You type | What happens |
+|---|---|
+| `bub model` | shows a list: Bub's own, your Ollama models, and the tools you have installed (`claude`, `codex`, `gemini`, `opencode`) |
+| `bub model claude`, `bub model claude haiku` | your Claude Code writes the commands |
+| `bub model qwen3:8b` | a model from your Ollama |
+| `bub model own` | back to Bub's own model |
+| `bub which model are you` | which one is in use |
+
+**An online model gets** your request, some file, folder and branch names, error messages, and the first line of a CSV you name. Bub says so before it switches, and shows "asking claude (online)" each time. Your request may then use up your plan there, and what you ask no longer stays on your Mac, so go back to `own` for keys and passwords.
+Everything else stays the same: the check of harmful requests still runs on your Mac with Bub's own model, and the same fixed rules grade every command.
 
 ### Forbid it
 `bub forbid docker`, `bub forbid ~/Documents/Taxes`, `bub allow docker`. Bub never uses a forbidden app, tool, folder or file.
