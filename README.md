@@ -90,6 +90,8 @@ Bub's own model is the default. You can let another one write the commands, at a
 | `bub model` | shows a list: Bub's own, your Ollama models, and the tools you have installed (`claude`, `codex`, `gemini`, `opencode`) |
 | `bub model claude`, `bub model claude haiku` | your Claude Code writes the commands |
 | `bub model qwen3:8b` | a model from your Ollama |
+| `bub model xyz -p` | any other tool on your Mac that takes a prompt: Bub calls `xyz -p "..."` |
+| `bub model xyz --ask {prompt} --plain` | the same, when the prompt has to stand somewhere in the middle |
 | `bub model own` | back to Bub's own model |
 | `bub which model are you` | which one is in use |
 
