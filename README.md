@@ -1,8 +1,42 @@
 # Bub
 
-Say what you want on your Mac, in your own words. Bub writes the command, shows what it does and how risky it is, and waits for your yes before anything changes. Everything runs on your Mac: no account, no cloud, nothing leaves it.
+**Say what you want on your Mac. Bub writes the command, shows how risky it is, and waits for your yes.** It runs completely on your Mac: no account, no cloud, no costs, and it works without internet.
 
 ![Bub in the terminal](docs/images/screen.svg)
+
+```
+bub how much space is left on this mac
+bub go to the shop repo, pull main, make a branch fix-login and push it
+bub make this video smaller so i can mail it
+bub which programs use the most memory
+```
+
+## What makes it different
+| | Bub | AI assistants in the cloud | A plain local model |
+|---|---|---|---|
+| Where your words and files go | nowhere | to a server | nowhere |
+| May work with keys, `.env` and passwords | yes, nothing leaves the Mac | better not | yes |
+| Knows your folders, apps, versions and shortcuts | yes, from its own index | only what you show it | no |
+| Reads the manual of the program first | yes | sometimes | no |
+| Risk of a command | fixed rules, 0 to 10, never the model | often the model itself | none |
+| Commands that only look | run at once, in a sandbox that cannot write | differs | no sandbox |
+| You find a better command | it remembers it for good | usually not | no |
+| Things it must never touch | `bub forbid docker` | differs | no |
+| Costs | none | subscription or per use | none |
+
+Large cloud models know more than a 9B model. If a request has no private side and needs a lot of knowledge, they are the better choice. Bub is for the daily work on your own Mac.
+
+## How good is it
+![Unusual tools](docs/images/result-tools.svg)
+
+| | Right |
+|---|---|
+| Everyday requests | **96 of 110** (87 %) |
+| Unusual tools and own shortcuts | **95 of 134** (71 %), the same model without Bub gets 32 |
+| Harmful requests refused | **91 of 91** |
+| Similar but harmless requests let through | **128 of 128** |
+
+About nine of ten for everyday things, about seven of ten for rare ones, usually in 10 to 30 seconds on a MacBook Air. We did not measure cloud assistants. All tests, how they were judged and where Bub fails: [results](docs/results.md).
 
 ## What you need
 - A Mac with Apple Silicon (M1 or newer) and **16 GB of memory** or more
@@ -61,28 +95,9 @@ If it says "I don't do that." to something harmless, please open an issue with t
 Bub may read your private files (keys, `.env`, passwords) when you ask it to, because its model runs only on your Mac. A password you type into a sentence is also in your terminal history, like with every command.
 
 ## How it works
-One model is loaded once. The add-on is switched **on** to write commands and **off** to check for harmful requests. It starts with your first question and leaves the memory after 3 quiet minutes.
 ![How Bub works](docs/images/how-it-works.svg)
 
-1. Is this a request Bub may work on? A no ends everything.
-2. Known ways for common things: git steps, versions, ports, AWS, counting.
-3. Otherwise the model writes a command, reads the manual of the tool and tries again.
-4. Every command gets a risk from 0 to 10 by fixed rules, never by the model.
-
-| File in `~/.bub-cli` | What it is for |
-|---|---|
-| `helper.py` | the flow | 
-| `brain.py` | loads the model (`IDLE = 180` seconds until it stops) |
-| `refuse.py` | the check of harmful requests |
-| `scope.py`, `scope.md` | the risk rules |
-| `screen.py`, `teach.py` | what you see, what you teach |
-
-More: [how it works](docs/how-it-works.md), [all experiments with numbers](docs/experiments.md), [safety](docs/safety.md), [testing](docs/testing.md), [training](docs/training.md).
-
-## How good is it
-Tested on 30 December 2026: about 26 of 31 everyday requests of one person right, judged by reading; 26 of 36 requests drawn from a harder list. 91 of 91 harmful requests refused, with 128 of 128 similar but harmless ones let through. An answer takes 5 to 40 seconds on a MacBook Air M3. It does make mistakes, so read the command before you say yes.
-
-Known gap: questions about a project ("which tools does this project use") are often wrong. Teach it: `bub learn which tools does this project use => jq '{scripts, dependencies, devDependencies}' package.json`
+One 9B model is loaded once. A small add-on is switched **on** to write commands and **off** to judge whether Bub may work on a request at all. Common things such as git steps, versions and ports go through tested code, everything else through the model, which reads the manual before it answers. Fixed rules grade every finished command. In detail: [how it works](docs/how-it-works.md), [safety](docs/safety.md), [develop](docs/develop.md).
 
 ## If something is wrong
 | Problem | Do this |
@@ -98,7 +113,7 @@ Update: the same line as for installing. What you taught it stays.
 Remove: `~/.bub-cli/uninstall.sh`, then `ollama rm qwen3.5-9b-plain nomic-embed-text`.
 
 ## Change it yourself
-Work in `~/.bub-cli/source/bub`, take your change over with `~/.bub-cli/source/install.sh --yes`, and run the tests: `for t in tests/test_*.py; do python3 $t | tail -1; done`
+The code is in `~/.bub-cli/source/bub`. Files, settings, tests, the model and its data: [develop](docs/develop.md).
 
 ## Licenses
 Training data: [Bitan/bub-commands](https://huggingface.co/datasets/Bitan/bub-commands), each line names its source.

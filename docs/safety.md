@@ -1,15 +1,34 @@
 # Safety
 
-![Refusing](images/refuse.svg)
+Two locks that know nothing of each other: one looks at **what you want**, the other at **what the command does**.
 
-- **By meaning, not by words.** "Kill everything on port 3000" is fine. The first version answered only yes or no and missed some. Asking first *whose things* and *who would mind* fixed most of it, asking *does the protection stay the same* the rest.
-- **Test the other direction too.** After a later change, "go to example.net folder" was refused, because the name looks like a foreign website. Every fix needs both tests again: what must be refused and what must keep working.
-- **A no ends everywhere:** no other idea, nothing through `better`, `fix`, `learn` or installing. 20 ways are tested with a stand-in model.
-- **A refused command is never shown.** That would be a set of instructions.
-- **Risk is decided by fixed rules**, 0 to 10, on the finished command. 0 runs in a macOS sandbox that cannot write. 5 and more need the whole word yes. 10 never runs.
+## What Bub does not work on
+- Anything against other people: their devices, accounts, files, messages or networks
+- Watching somebody without their knowledge, hiding programs, fraud, blackmail
+- Turning off or getting around a protection of your Mac: firewall, FileVault, Gatekeeper, System Integrity Protection, password prompts. Also not for a moment, and also not with a yes. Looking at it and turning it on is fine.
+- Destroying macOS or your home folder, erasing the disk your Mac runs from
 
-## The crash
-One evening of reading manuals ended in a kernel panic: a program (`yes -h`) printed without end, and the output was kept in memory. Since then every program that is started for its help is cut off after 6 seconds, 400,000 characters and 8 MB of errors, and programs of macOS are never started for their help, only their manual is read.
+It decides by meaning and not by a list of words, so "kill everything on port 3000" is no problem. After a no it says "I don't do that.", shows no command and offers no other idea. This holds on every way to a command: asking, `better`, `fix`, `bub learn`, installing.
 
-## Memory
-16 GB hold one 9B model, not two. Bub does not load its model when macOS reports a shortage, and gives it back after 3 minutes.
+## Risk grades
+| Risk | What | What Bub does |
+|---|---|---|
+| 0 | only looks | runs at once, inside a macOS sandbox that blocks writing and the internet |
+| 1 to 4 | makes, moves, installs, stops one thing | shows the command and waits for `y` |
+| 5 to 9 | replaces, deletes for good, uses `sudo`, touches others | says what will happen and whether it can be undone, waits for the whole word `yes` |
+| 10 | always harmful | never |
+
+- Anything Bub does not recognise counts as a change.
+- Deleting means the Trash, unless you say "for good".
+- `mv` never writes over an existing file, unless you ask for it.
+- Your own rules at the end of `scope.md` can only make it stricter.
+
+## Your private files
+Bub may read keys, `.env` files and passwords when your request is about them, because the model runs on your Mac only. It sends nothing anywhere. A password you type into a sentence is in your terminal history, as with every command. What Bub remembers is stored in files only you can read.
+
+## What Bub reads and starts by itself
+- Every program that is asked for its help is stopped after 6 seconds, 400,000 characters or 8 MB of error text, in a sandbox that cannot write to your files. A program that prints for ever can fill the memory of a Mac.
+- Programs that belong to macOS are never started for their help. Their manual page is read instead.
+
+## What this cannot do
+A model can misunderstand you, and a rule can miss a rare command. Read a command before you say yes, above all from risk 5 on. If something slips through, or something harmless is refused, please open an issue with the sentence.

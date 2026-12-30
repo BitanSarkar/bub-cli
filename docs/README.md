@@ -1,11 +1,8 @@
-# What we learned building Bub
+# Documentation
 
 | Page | What is in it |
 |---|---|
-| [How it works](how-it-works.md) | the way from a sentence to a command, file by file |
-| [Experiments](experiments.md) | what we tried, with numbers, also what failed |
-| [Safety](safety.md) | the two doors, risk grades, the crash and its fix |
-| [Testing](testing.md) | how to change something and know whether it got better |
-| [Training](training.md) | the model, the add-on and the data |
-
-All numbers are from December 2026, judged mostly by reading and by one judge, on one MacBook Air M3 with 16 GB.
+| [Results](results.md) | how accurate Bub is, on what it was measured, and where it still fails |
+| [How it works](how-it-works.md) | from your sentence to the command, step by step |
+| [Safety](safety.md) | what it refuses, how it grades risk, what it may read |
+| [Develop](develop.md) | files, settings, tests, the model and its data |
