@@ -1,0 +1,24 @@
+name: Installation or other problem
+description: Something does not start, stops, or looks broken
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "This page is public. Please replace private names, keys and passwords before you send it."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you typed, and what you saw.
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: What does `bub-cli status` say?
+      render: text
+  - type: input
+    id: mac
+    attributes:
+      label: Your Mac
+      placeholder: MacBook Air M3, 16 GB, macOS 27

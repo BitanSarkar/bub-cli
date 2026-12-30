@@ -1,0 +1,34 @@
+name: Wrong command
+description: Bub wrote a command that does not do what you asked, or refused something harmless
+title: "Wrong command: "
+labels: ["wrong command"]
+body:
+  - type: markdown
+    attributes:
+      value: "This page is public. Please replace private names, keys and passwords before you send it."
+  - type: textarea
+    id: sentence
+    attributes:
+      label: What did you ask?
+      description: Your exact sentence, as you typed it.
+      placeholder: bub zip photos but leave out the raw folder
+    validations:
+      required: true
+  - type: textarea
+    id: got
+    attributes:
+      label: What did Bub answer?
+      description: The command, or "I don't do that."
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: wanted
+    attributes:
+      label: What would have been right?
+      description: The command if you know it, or just what should have happened.
+  - type: input
+    id: mac
+    attributes:
+      label: Your Mac
+      placeholder: MacBook Air M3, 16 GB, macOS 27

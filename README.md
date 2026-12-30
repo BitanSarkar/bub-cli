@@ -2,7 +2,9 @@
 
 **Say what you want on your Mac. Bub writes the command, shows how risky it is, and waits for your yes.** It runs completely on your Mac: no account, no cloud, no costs, and it works without internet.
 
-![Bub in the terminal](docs/images/screen.svg)
+![Bub finds the biggest files, zips a folder without its raw files and refuses to turn off the firewall](docs/images/demo.gif)
+
+*A real recording, with the thinking time shortened.*
 
 ```
 bub how much space is left on this mac
@@ -124,7 +126,7 @@ Your own stricter rules, for example `ask: git push`, go to the end of `~/.bub-c
 - Turning off a protection of your Mac, such as the firewall, FileVault, Gatekeeper or System Integrity Protection, also not with a yes
 - Deleting your home folder or macOS, erasing the disk your Mac runs from
 
-If it says "I don't do that." to something harmless, please open an issue with the sentence.
+If it says "I don't do that." to something harmless, please [open an issue](https://github.com/BitanSarkar/bub-cli/issues/new?template=wrong-command.yml) with the sentence. The same goes for a wrong command.
 
 Bub may read your private files (keys, `.env`, passwords) when you ask it to, because its model runs only on your Mac. A password you type into a sentence is also in your terminal history, like with every command.
 
