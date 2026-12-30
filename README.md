@@ -7,18 +7,19 @@ Say what you want on your Mac, in your own words. Bub writes the command, shows 
 ## What you need
 - A Mac with Apple Silicon (M1 or newer) and **16 GB of memory** or more
 - About **10 GB of free disk space**
-- [Homebrew](https://brew.sh), and Python 3.9 or newer (`xcode-select --install` brings it)
+- Python 3.9 or newer (`xcode-select --install` brings it; Homebrew does too)
 - Internet for the installation only
 
 ## Install
+One line. It installs what is missing (Homebrew, Ollama), gets Bub and its model, and asks before each step:
 ```
-brew install ollama
-git clone https://github.com/BitanSarkar/bub-cli.git ~/bub-src
-cd ~/bub-src && ./install.sh
+curl -fsSL https://raw.githubusercontent.com/BitanSarkar/bub-cli/main/get.sh | zsh
 ```
+Everything of Bub lives in one folder, `~/.bub-cli`. Read [`get.sh`](get.sh) first if you like, it is short.
+
 The installer asks before each step:
 1. **Models:** `nomic-embed-text` (274 MB, search), the base model Qwen3.5-9B (about 6.6 GB), Bub's add-on (401 MB, checked by its checksum). A broken download continues where it was.
-2. **Files** go to `~/.bub-cli`. No `sudo`.
+2. **Files** go to `~/.bub-cli`. Only Homebrew asks for your password, and only when it is not there yet.
 3. **Index:** names of your folders, apps and tools. It stays on your Mac. Takes a minute or two.
 4. **Terminal:** one line in `~/.zshrc`.
 
@@ -87,17 +88,17 @@ Known gap: questions about a project ("which tools does this project use") are o
 | Problem | Do this |
 |---|---|
 | "short of memory" | close something big; Bub needs about 7 GB while it thinks |
-| "my model is not on this Mac" | start `./install.sh` again |
+| "my model is not on this Mac" | start the installation line again |
 | nothing happens after `bub` | open a new terminal tab |
 | the model should leave the memory now | `python3 ~/.bub-cli/brain.py stop` |
 | new apps or folders are not known | `bub update your index` |
 
 ## Update and remove
-Update: `cd ~/bub-src && git pull && ./install.sh`. What you taught it stays.
+Update: the same line as for installing. What you taught it stays.
 Remove: `~/.bub-cli/uninstall.sh`, then `ollama rm qwen3.5-9b-plain nomic-embed-text`.
 
 ## Change it yourself
-Work in `~/bub-src/bub`, install with `./install.sh --yes`, and run the tests: `for t in tests/test_*.py; do python3 $t | tail -1; done`
+Work in `~/.bub-cli/source/bub`, take your change over with `~/.bub-cli/source/install.sh --yes`, and run the tests: `for t in tests/test_*.py; do python3 $t | tail -1; done`
 
 ## Licenses
 Bub: see `LICENSE`. The base model is Qwen3.5-9B by Alibaba (Apache 2.0), in the version packed by Unsloth.
