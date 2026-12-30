@@ -82,8 +82,8 @@ def plain(v):
     return 'claude --tools "" -p' if v == 'claude -p' else v  # Claude only has to write text here
 def guess(tool):
     """How an unknown tool takes one prompt, from its own help text."""
-    try: p = subprocess.run([tool, '--help'], capture_output=True, text=True, errors='replace', timeout=15, stdin=subprocess.DEVNULL); t = p.stdout + p.stderr
-    except (OSError, subprocess.TimeoutExpired): return tool
+    import learn; t = learn.run([tool, '--help'], 15)  # with the same limits as every other help text
+    if not t: return tool
     m = re.search(r'(?m)^\s*(?:(-p)\b,?\s*)?(--(?:print|prompt))\b', t); return f'{tool} {m[1] or m[2]}' if m else f'{tool} -p' if re.search(r'(?m)^\s*-p\b.*(?:prompt|print)', t) else tool
 def who(cmd): return next((w for t, _, w in KNOWN if cmd.split()[0] == t), 'whoever runs it')
 def parse(req):
