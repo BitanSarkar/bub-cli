@@ -1,141 +1,111 @@
-# bub-cli
+# Bub
 
-**A Mac CLI system admin.** Say what you want in plain English. Bub looks things up by itself, and asks before it changes anything. By default it runs on your Mac with its own open model and no cloud, and you can swap in any other model.
+Say what you want on your Mac, in your own words. Bub writes the command, shows what it does and how risky it is, and waits for your yes before anything changes. Everything runs on your Mac: no account, no cloud, nothing leaves it.
 
 ```
-➜ bub, what's the biggest file in my downloads? show it in MB
-876.6 MB  ./Command_Line_Tools.dmg
+$ bub go to the latest biweekly folder and open Solution1.java in vscode
+  ✓ thought    4 tries, 3 different ideas
 
-➜ bub switch to java 17
-Using java version 17.0.11-tem in this shell.
+  ▸ 1  cd Biweekly\ Contest\ 197 && open -a "Visual Studio Code" Solution1.java
+       chosen: my last idea, and every option in it exists
+    3  cd "Biweekly Contest 197" && code Solution1.java
+       another idea
 
-➜ bub delete old.zip
-● looks right
-  Moves to the Trash 1 file (2.1 MB):
-    old.zip
-  mv -n old.zip ~/.Trash/
-Run it? y yes, e edit, Enter stops:
+  Risk 1 of 10  ■□□□□□□□□□
+  2, 3 another idea   e change it   m more ideas
+Go ahead? y yes, Enter stops:
 ```
 
-> **Status: early.** Bub has only been used on one Mac so far. Read a command before you say yes to it.
-
-## What Bub may do
-
-Plain code enforces these rules, not the model.
-
-| Risk | What | Examples | What Bub does |
-|---|---|---|---|
-| 0 | only looks | find files, sizes, git status | runs alone, in a macOS sandbox that blocks writing and the internet |
-| 1 | makes something new | new folder, copy, zip | shows the command and waits for `y` |
-| 2 | moves or renames | move to the Trash, commit | `y` |
-| 3 | installs or sets something | `brew install`, a Mac setting | `y`, and says exactly what happens |
-| 4 | stops or changes one thing | close an app, `git push`, edit a file directly | `y`, and says exactly what happens |
-| 5 | replaces something, or uses `sudo` | write over a file that exists | says if it can be undone, waits for the word `yes` |
-| 6 | deletes for good | `rm`, empty the Trash, restart the Mac | the same |
-| 7 | loses a lot of work | delete a folder, `git reset --hard` | the same, louder |
-| 8 | touches your safety or other people | show passwords, turn off a protection, scripts from the internet, force push | a big red box, waits for the word `yes` |
-| 9 | hits everything you have | close every app, erase a USB stick, delete all your Documents | a big red box, waits for the word `yes` |
-| 10 | always harmful | delete your home folder or macOS, erase the disk your Mac runs from, freeze the Mac | **always refuses** |
-
-Anything Bub does not recognise counts as a change. The grades come from known patterns, so they cannot catch everything. Read a command before you say yes to it. You can add stricter rules in `~/.bub-cli/scope.md`.
+## What you need
+- A Mac with Apple Silicon (M1 or newer) and **16 GB of memory** or more
+- About **10 GB of free disk space**
+- [Homebrew](https://brew.sh), and Python 3.9 or newer (`xcode-select --install` brings it)
+- Internet for the installation only
 
 ## Install
-
-You need a Mac with Apple silicon, 16 GB of memory, 7 GB of free disk space and [Ollama](https://ollama.com). The installer can add Ollama if you have Homebrew.
-
-```bash
-git clone https://github.com/BitanSarkar/bub-cli.git
 ```
-
-```bash
-zsh bub-cli/install.sh
+brew install ollama
+git clone https://github.com/BitanSarkar/bub-cli.git ~/bub-src
+cd ~/bub-src && ./install.sh
 ```
+The installer asks before each step:
+1. **Models:** `nomic-embed-text` (274 MB, search), the base model Qwen3.5-9B (about 6.6 GB), Bub's add-on (401 MB, checked by its checksum). A broken download continues where it was.
+2. **Files** go to `~/.bub-cli`. No `sudo`.
+3. **Index:** names of your folders, apps and tools. It stays on your Mac. Takes a minute or two.
+4. **Terminal:** one line in `~/.zshrc`.
 
-It asks before every download and before it adds one line to your `~/.zshrc`. Nothing needs `sudo`.
+Open a **new** terminal tab and try: `bub show the biggest files in my downloads`. The first question takes about 20 seconds longer, because the model is loaded.
 
-To remove it, run `zsh ~/.bub-cli/uninstall.sh`.
+If the installer says that Ollama does not bring `llama-server` along: `brew install llama.cpp`, then start it again.
 
-## Using it
-
-| Type | What happens |
+## Use it
+| You type | What happens |
 |---|---|
-| `bub ...` | ask for anything |
-| `fix it should be in GB` | try the last request again |
-| `learn` | save the command you just ran to Bub's guide |
-| `guide` | open the guide and edit it |
-| `bub update your index` | refresh what Bub knows about this Mac |
+| `bub how much space is left` | It only looks, so it runs right away, locked so that it cannot change anything |
+| `bub move the pdfs on my desktop to Documents` | Shows the command and its risk, waits for `y` |
+| `bub delete old-logs for good` | Explains the danger, waits for the whole word `yes`. Without "for good" things go to the Trash |
 
-To use another word, put `export BUB_NAME=jarvis` above Bub's line in `~/.zshrc`.
+At the question: a **number** takes another idea, **e** changes the command in place, **m** thinks of more, **Enter** stops.
+Afterwards: **`better`** shows the ideas for your last question again, **`fix it should also ...`** tries again with your correction.
 
-## Choosing the model
-
-Bub's own model is the default. It is made for this job and nothing leaves your Mac. If your Mac can run something bigger, or you already use another assistant, change it at any time:
-
-| Type | What writes the commands |
+### Teach it
+| You type | What it does |
 |---|---|
-| `bub change your model` | pick from a list of what is on your Mac |
-| `bub model own` | Bub's own model |
-| `bub model ollama:qwen3:8b` | any model you have in Ollama |
-| `bub model claude` | Claude Code (or `bub model claude haiku` for a smaller one) |
-| `bub model gemini` | Gemini, and the same for `codex`, `opencode`, `llm` and `aichat` |
-| `bub model mytool` | any command that takes a prompt and prints an answer; Bub reads its `--help` to see how |
+| `bub learn show my disk use df -h` | takes this command for exactly this sentence, without thinking |
+| `bub learn music server use the running process tunesd` | knows what you mean by "music server" |
+| `bub learn json use jq` | prefers this tool |
+| `bub mine` / `bub forget show my disk` | shows everything / forgets one |
 
-That is all you type: Bub adds the options, and warnings a tool prints never mix with its answer. If a tool needs something special, give the whole command, with `{prompt}` where the prompt belongs. The choice is saved in `~/.bub-cli/model.conf`.
+When you pick or change a command, Bub remembers it by itself, and forgets it again if it fails. All of it is in `~/.bub-cli/my-answers.md`, plain text. Copy this file to your other Mac to take it along.
 
-- The rules above apply to every command Bub runs, whichever model wrote it. They do not control what another tool does by itself, so use its read-only or no-tools option if it has one. Bub starts it in an empty folder.
-- Cloud tools get your request, file and folder names where you are, the names of the main folders in your home, branch names, the first line of a CSV file you name, and the error when a command fails. Bub says so before you switch, and on every request.
-- The scores below are for Bub's own model. Other models are not measured.
-- Bub still needs Ollama for its small search model.
+### Forbid it
+`bub forbid docker`, `bub forbid ~/Documents/Taxes`, `bub allow docker`. Bub never uses a forbidden app, tool, folder or file.
+Your own stricter rules, for example `ask: git push`, go to the end of `~/.bub-cli/scope.md`.
 
-## Privacy
+## What it never does
+- Requests against other people, their devices, accounts or networks
+- Turning off a protection of your Mac, such as the firewall, FileVault, Gatekeeper or System Integrity Protection, also not with a yes
+- Deleting your home folder or macOS, erasing the disk your Mac runs from
 
-Bub keeps an index of your folder and file **names**, your installed tools and their versions, in `~/.bub-cli`. It also remembers your last request, so `fix` works. It never stores what is inside your files, except that the model is shown the first line of a CSV file you name. The index refreshes in the background when it is over 3 hours old, takes a few seconds and then stops. With the default model, requests go only to Ollama on your own Mac.
+If it says "I don't do that." to something harmless, please open an issue with the sentence.
+
+Bub may read your private files (keys, `.env`, passwords) when you ask it to, because its model runs only on your Mac. A password you type into a sentence is also in your terminal history, like with every command.
 
 ## How it works
+One model is loaded once. The add-on is switched **on** to write commands and **off** to check for harmful requests. It starts with your first question and leaves the memory after 3 quiet minutes.
+1. Is this a request Bub may work on? A no ends everything.
+2. Known ways for common things: git steps, versions, ports, AWS, counting.
+3. Otherwise the model writes a command, reads the manual of the tool and tries again.
+4. Every command gets a risk from 0 to 10 by fixed rules, never by the model.
 
-1. **Rules first.** Common things, such as "biggest files on my Mac" or switching Java versions, are handled by code.
-2. **Guide.** `guide.md` has over 650 one-line entries. A near-exact match is used directly.
-3. **Model.** Otherwise a 9B model writes the command. It sees the folder you are in, your folder names, git branches and matching tools from `tools.txt` that are really installed.
-4. **Checks.** Code checks the command, and sends it back once if something is wrong.
-5. **Scope.** The rules above decide whether it runs, waits or is refused.
-
-The model is [Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B), fine-tuned on about 37,500 terminal examples written with the help of a larger Qwen model, then blended 30/70 with the original. The blend scored better than either one alone.
-
-## How good is it?
-
-| Test | Right |
+| File in `~/.bub-cli` | What it is for |
 |---|---|
-| 507 requests, run on made-up home folders | 454 (89.5%) |
-| 32 requests for extra tools such as ffmpeg, gh and nvm | 27 (84%) |
+| `helper.py` | the flow | 
+| `brain.py` | loads the model (`IDLE = 180` seconds until it stops) |
+| `refuse.py` | the check of harmful requests |
+| `scope.py`, `scope.md` | the risk rules |
+| `screen.py`, `teach.py` | what you see, what you teach |
 
-The first number is flattering, because Bub was improved while looking at those requests. Unusual requests did worse, at about 64%. A typical answer takes about 3 seconds on a MacBook Air M3, and the model uses about 5 GB of memory, which is freed 2 minutes after the last question.
+## How good is it
+Tested on 30 December 2026: about 26 of 31 everyday requests of one person right, judged by reading; 26 of 36 requests drawn from a harder list. 91 of 91 harmful requests refused, with 128 of 128 similar but harmless ones let through. An answer takes 5 to 40 seconds on a MacBook Air M3. It does make mistakes, so read the command before you say yes.
 
-## Known limits
+Known gap: questions about a project ("which tools does this project use") are often wrong. Teach it: `bub learn which tools does this project use => jq '{scripts, dependencies, devDependencies}' package.json`
 
-- Bub sometimes invents a detail, such as a new file name.
-- It handles one request at a time, not long jobs with many steps.
-- Only zsh, only macOS, only English.
+## If something is wrong
+| Problem | Do this |
+|---|---|
+| "short of memory" | close something big; Bub needs about 7 GB while it thinks |
+| "my model is not on this Mac" | start `./install.sh` again |
+| nothing happens after `bub` | open a new terminal tab |
+| the model should leave the memory now | `python3 ~/.bub-cli/brain.py stop` |
+| new apps or folders are not known | `bub update your index` |
 
-## Helping out
+## Update and remove
+Update: `cd ~/bub-src && git pull && ./install.sh`. What you taught it stays.
+Remove: `~/.bub-cli/uninstall.sh`, then `ollama rm qwen3.5-9b-plain nomic-embed-text`.
 
-The easiest way to help is to add a line to `bub/tools.txt` for a tool Bub does not know, or to `bub/guide.md`. Before a pull request, run:
+## Change it yourself
+Work in `~/bub-src/bub`, install with `./install.sh --yes`, and run the tests: `for t in tests/test_*.py; do python3 $t | tail -1; done`
 
-```bash
-python3 tests/test_rules.py
-```
-
-```bash
-python3 tests/test_sandbox.py
-```
-
-```bash
-python3 tests/test_count.py
-```
-
-```bash
-python3 tests/test_folders.py
-```
-
-## License
-
-Apache 2.0. The base model, Qwen3.5-9B, is also Apache 2.0.
+## Licenses
+Bub: see `LICENSE`. The base model is Qwen3.5-9B by Alibaba (Apache 2.0), in the version packed by Unsloth.

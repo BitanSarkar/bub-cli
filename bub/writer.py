@@ -5,16 +5,14 @@ from prompt import SYS, prompt, user
 MODEL = os.environ.get('TH_MODEL', 'bub-cli')
 BUILTIN = set('cd echo printf test [ [[ for while if do done then fi else : true false read pwd export source alias history type whence command eval wait jobs exit return local let print unalias set'.split())
 
+def clean(r): r = r.split('</think>')[-1].strip(); return re.sub(r'^```\w*\n?|\n?```$', '', r).strip().strip('`').strip()
 def ask(ctx, request, more=''):
     if engine.current()[0] != 'own': return engine.chat(SYS, user(ctx, request) + more, n=400)
-    p = prompt(ctx, request)
-    if more: p += more
-    b = dict(model=MODEL, prompt=p, raw=True, stream=False, keep_alive='2m', options=dict(temperature=0, num_ctx=4096, num_predict=260, stop=['<|im_end|>']))
-    for go in (1, 2):
-        try: r = json.load(urllib.request.urlopen(urllib.request.Request('http://localhost:11434/api/generate', json.dumps(b).encode()), timeout=45))['response']; break
-        except OSError:
-            if go == 2: return ''
-    r = r.split('</think>')[-1].strip(); return re.sub(r'^```\w*\n?|\n?```$', '', r).strip().strip('`').strip()
+    import brain, helper_state
+    if helper_state.TOLD(): ctx += ''.join(f'\nLooked up: {l}' for l in helper_state.TOLD())
+    p = prompt(ctx, request) + more; r = clean(brain.call(p, 1, brain.COMMAND, 160)); helper_state.TRIES().append((p, r))
+    if r.startswith('aws '): import aws; r = aws.fix(r, request)  # before the drafts are compared
+    return r
 
 def context(request):
     """What is here, in the same words the model was trained with, plus any folder of yours that the request names."""
@@ -40,6 +38,27 @@ def context(request):
 
 def programs(cmd):
     bare = re.sub(r"'[^']*'|\"[^\"]*\"", 'x', cmd); return re.findall(r'(?:^|[|;(]\s*|&&\s*|\|\|\s*|-exec\s+|xargs\s+(?:-\S+\s+(?:\{\}\s+)?)*)(?:sudo\s+)?([A-Za-z_][\w.-]*)(?=\s|$|\))', bare)
+MADE_UP = re.compile(r"s([/|#,])(?:foo|old|old_?text|search|find|pattern|old_?string|text_to_find|original)\1(?:bar|new|new_?text|replace(?:ment)?|new_?string)\1", re.I)
+def must_ask(cmd, request):
+    """The question that has to come first, or ''. Only when something would be changed for good and the request leaves out what."""
+    low = request.lower()
+    if MADE_UP.search(cmd) and not re.search(r'\b(foo|old|search|find|pattern|original)\b.*\b(bar|new|replace\w*)\b', re.sub(r'\breplace (across|in|on|all|every\w*)\b', '', low)): return 'Which text should be replaced, and with what?'
+    if re.search(r'\bgit reset\b[^;&|]*--hard', cmd) and not re.search(r'\b(last|previous|latest|one|two|three|\d+) (?:\w+ )?commits?\b|head|\b[0-9a-f]{7,40}\b|origin|remote|upstream|uncommitted|unstaged|unsaved|local changes|all changes|my changes|discard|throw away|undo (?:the |my )?(?:last|commit)', low): return 'Back to which point? This throws away everything after it. Name a commit, or say: throw away my uncommitted changes'
+    return ''
+def slips(cmd, request):
+    """Mistakes that look fine at first sight. Each rule is general and says what to do instead."""
+    low = request.lower()
+    if re.search(r'(^|[;&|(]\s*)uniq\b', cmd) and not re.search(r'\bsort\b.*\|\s*uniq|\bsort\b.*;\s*uniq', cmd) and not re.search(r'consecutive|adjacent|neighbou?r|in a row|next to each other|already sorted', low): return 'uniq only joins equal lines that follow each other, so sort has to come first'
+    if 'AppleShowAllFiles' in cmd and not re.search(r'hidden|dot ?files|invisible|all files', low): return 'this switches hidden files on or off everywhere. One file or folder is hidden with: chflags hidden NAME'
+    if re.search(r'\bopen\s+[\'"]?https?://', cmd) and not re.search(r'https?:|www\.|\.(com|org|net|io|dev|app)\b|website|web ?site|web ?page|browser|\burl\b|\blink\b|google|youtube|github', low): return 'it opens a website that nobody asked for. Use a program on this Mac'
+    m = re.search(r'(?:col(?:umn)?s?|fields?|words?) (\d+) (?:onwards?|on\b|and (?:after|up|beyond|later)|to (?:the )?(?:end|last))', low)
+    if m and 'awk' in cmd and not re.search(r'\bNF\b|\bfor\b|substr|\bcut\b', cmd): return f'it prints only column {m[1]}. Everything from column {m[1]} on needs a loop: for (i = {m[1]}; i <= NF; i++)'
+    if re.search(r'\bunzip\b[^|;&]*-d\s*\S+', cmd) and re.search(r'\b(only|just)\b', low) and len(re.findall(r"(?<!\S)(?!-)\S+", re.sub(r'-d\s*\S+', '', re.search(r'\bunzip\b([^|;&]*)', cmd)[1]))) < 2: return '-d only says where the files go, and everything is unpacked. Name the part to unpack after the zip file, like "docs/*"'
+    m = re.search(r'(?<!\S)(-auto-approve|--auto-approve|--yes|--assume-yes|--no-confirm|--force|-y)(?!\S)', cmd)
+    if m and re.search(r'\b(review|confirm|check|look|ask me|preview|see)\b.{0,20}\b(first|before)\b|\bdry.?run\b|\blet me (?:review|check|look|see|confirm)\b', low): return f'they want to look first, and {m[1]} goes ahead without asking. Leave it out, or show the plan'
+    if re.search(r'\bsips\b', cmd) and re.search(r'\bpages?\b', low) and re.search(r'\bpdf\b', low): return 'sips cannot take pages out of a PDF'
+    if re.search(r"stat -f ['\"]?[^'\"|]*%[macB]\b", cmd) and '|' not in cmd and not re.search(r'epoch|unix|seconds since|timestamp', low): return 'it shows the time as a bare number of seconds. To see dates and file details, use stat -x'
+    return ''
 def problem(cmd, request, static):
     """Why this command cannot be right, in words the model can act on, or ''."""
     if not cmd: return 'it is empty'
@@ -51,6 +70,8 @@ def problem(cmd, request, static):
     if re.search(r"\bgrep\b(?! -\w*[rR])(?!.*(\{\}|\||<|--include|--exclude)).* \.$", cmd): return 'grep needs -r to search a folder'
     if re.search(r"sed -i '' '\d+[aic] ", cmd): return "macOS sed cannot add a line this way, use awk"
     if re.search(r'\bmv (?:-n )?(\S+) (\S+) && mv (?:-n )?\2 \1\b', cmd): return 'the second file would be overwritten, use a temporary name'
+    why = slips(cmd, request)
+    if why: return why
     for w in written(request):
         if w.lower() not in cmd.lower(): return f'it never writes "{w}"'
     return ''
@@ -62,7 +83,7 @@ def written(request):
         if 0 < len(w.split()) < 9 and not re.match(r'(only|just|its|the first|line)\b', w): out.append(w)
     return out
 
-def tidy(cmd, request):
+def _tidy(cmd, request):
     """Small, certain corrections."""
     low = request.lower(); keep = re.search(r'permanent|for good|forever|skip\w* the trash', low)
     m = re.fullmatch(r"stat -f '?%z'? (\S+|~/'[^']+')(?: \| awk .*)?", cmd)
@@ -87,3 +108,33 @@ def tidy(cmd, request):
     if re.search(r'\bgit reset --hard( HEAD)?$', cmd) and not keep: cmd = re.sub(r'git reset --hard( HEAD)?$', 'git stash push -u', cmd)
     if re.search(r'\bgit branch -D\b', cmd) and not re.search(r'not merged|force|for good|dont need|anyway', low): cmd = cmd.replace('git branch -D', 'git branch -d')
     return cmd
+
+
+def any_case(cmd, request):
+    """Looking for a name finds it with small and capital letters, as Finder does. Only when nothing gets changed or deleted, and not when the person cares about capitals."""
+    if not re.search(r'(?:^|[(&|;]\s*)find\s', cmd) or re.search(r'(?i)\bcase\b|capital|exact|upper|lower', request): return cmd
+    if re.search(r'-delete\b|-exec(?:dir)?\s+(?!(?:stat|ls|du|grep|wc|file|head|cat|md5|shasum|mdls|echo|basename)\b)|-ok\b|\bxargs\b|\b(?:rm|mv|cp|trash|chmod|chown|sudo|tar|zip|rsync)\b|(?<![0-9&])>(?!\s*/dev/null)', cmd): return cmd
+    def fix(m): return m[0] if re.search(r'[A-Z]', m[1]) and not re.search(re.escape(m[1].strip('*.?')), request) else '-iname ' + m[1]
+    return re.sub(r"""-name\s+('[^']*'|"[^"]*"|[^\s)]+)""", fix, cmd)
+
+def counted(cmd, request):
+    """Counting lines only works when every line is one thing: no heading, and one per line."""
+    if not re.search(r'\|\s*wc -l\s*$', cmd): return cmd
+    m = re.match(r'docker (?:images|image ls|ps|container ls|volume ls|network ls)\b', cmd)
+    if m and not re.search(r'\s(?:-\w*q\w*|--quiet|--format)\b|grep|awk|tail', cmd): cmd = m[0] + ' -q' + cmd[m.end():]
+    if re.match(r'kubectl get\s', cmd) and not re.search(r'--no-headers|\s-o\b|--output|grep|awk|tail', cmd): cmd = re.sub(r'\s*\|\s*wc -l\s*$', ' --no-headers | wc -l', cmd)
+    q = re.search(r"--query\s+('[^']*'|\"[^\"]*\"|\S+)", cmd)
+    if re.match(r'aws\s', cmd) and re.search(r'--output[= ]text', cmd) and q and re.search(r'\[\*?\]\.\w+[\'"]?$', q[1]): cmd = re.sub(r'wc -l\s*$', 'wc -w', cmd)  # AWS puts them all on one line
+    return cmd
+
+def regions(cmd, request):
+    """AWS answers for one region at a time, so "in all regions" asks each of them."""
+    if not re.search(r'(?i)\b(?:all|every|each|any|across)\b.{0,14}\bregions?\b', request): return cmd
+    m = re.match(r'aws (?!s3|iam|route53|cloudfront|sts|configure|organizations)[\w-]+ (?:describe|list|get)-(?!regions)[\w-]+', cmd)
+    if not m or re.search(r'--region|--all-regions|describe-regions|&&|;|\bfor\b', cmd): return cmd
+    first, bar, rest = cmd.partition(' | ')
+    return "aws ec2 describe-regions --query 'Regions[].RegionName' --output text | tr '\\t' '\\n' | xargs -P 8 -I {} " + first + ' --region {}' + bar + rest
+
+def tidy(cmd, request):
+    if re.search(r'\baws\s', cmd): import aws; cmd = aws.fix(cmd, request)
+    return counted(any_case(_tidy(cmd, request), request), request)

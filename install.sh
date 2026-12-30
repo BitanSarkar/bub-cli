@@ -16,38 +16,31 @@ if ! whence -p ollama >/dev/null; then
 fi
 curl -s -m 3 localhost:11434/api/version >/dev/null || { ollama serve &>/dev/null &!; for i in {1..40}; do sleep .3; curl -s -m 1 localhost:11434/api/version >/dev/null && break; done }
 
-CONF=$HOME_DIR/model.conf; OWN=1
-[[ -f $CONF ]] && grep -qE '^(ollama|command):' $CONF && OWN=
-if [[ -n $OWN && -z $YES && ! -f $CONF ]]; then
-  print "Which model should write the commands?\n  1. Bub's own model: made for this, stays on your Mac, 5.8 GB (default)\n  2. Another Ollama model\n  3. Another command-line tool, such as claude (your requests leave this Mac)"
-  read "PICK?Type 1, 2 or 3 [1]: "
-  case $PICK in
-    2) ollama list; read "V?Name of the model: "; [[ -n $V ]] || stop "Stopped."; NEW="ollama: $V"; OWN= ;;
-    3) read "V?Name of the tool, for example claude: "; whence -p ${V%% *} >/dev/null || stop "${V%% *} is not installed."; NEW="command: $(cd $SRC/bub && python3 -B -c "import engine,sys; print(engine.parse('model ' + sys.argv[1])[2])" "$V")"; OWN= ;;
-  esac
-fi
-
 print "1/4  Models"
 has() { ollama list 2>/dev/null | awk 'NR>1 {print $1}' | grep -qx "$1\(:latest\)\{0,1\}" }
 has nomic-embed-text || { ask "     Download nomic-embed-text (274 MB)? Bub uses it to find matches in its guide." && ollama pull nomic-embed-text || stop "Stopped. Bub needs this model." }
-if [[ $NEW == ollama:* ]] && ! has ${NEW#ollama: }; then ask "     Download ${NEW#ollama: } with Ollama?" && ollama pull ${NEW#ollama: } || stop "The model was not installed."; fi
-if [[ -n $OWN ]] && ! has $MODEL; then
-  FROM=${BUB_MODEL_SOURCE:-$(grep -vE '^[[:space:]]*(#|$)' $SRC/model.txt | head -1)}
-  [[ -n $FROM ]] || stop "model.txt does not say where to download Bub's model from yet."
-  (( $(df -k $HOME | awk 'END {print $4}') > 8000000 )) || stop "Bub's model needs 6 GB and there is not enough free space."
-  ask "     Download Bub's model from $FROM (5.8 GB)?" && ollama pull $FROM && ollama cp $FROM $MODEL && ollama rm $FROM >/dev/null || stop "The model was not installed."
+PARTS=(${(f)"$(grep -vE '^[[:space:]]*(#|$)' $SRC/model.txt)"}); BASE=qwen3.5-9b-plain; ADD=$HOME_DIR/brain/adapters/lora2-f16.gguf
+if ! has $BASE; then
+  (( $(df -k $HOME | awk 'END {print $4}') > 9000000 )) || stop "Bub's model needs 7 GB and there is not enough free space."
+  ask "     Download the base model from $PARTS[1] (about 6.6 GB)?" && fetch $PARTS[1] && ollama cp $PARTS[1] $BASE && ollama rm $PARTS[1] >/dev/null || stop "The model was not installed. Start this again, it continues where it was."
+fi
+mkdir -p ${ADD:h}; good() { [[ -f $ADD && $(shasum -a 256 $ADD | cut -c1-64) == $PARTS[3] ]] }
+if ! good; then
+  ask "     Download Bub's add-on (401 MB)?" && curl -fL -C - --retry 20 --retry-delay 5 -o $ADD $PARTS[2] || stop "The add-on was not downloaded. Start this again, it continues where it was."
+  good || { rm -f $ADD; stop "The add-on arrived damaged. Start this again." }
 fi
 print "     ready"
 
 print "2/4  Files, in $HOME_DIR"
 mkdir -p $HOME_DIR
-for f in $SRC/bub/*; do
+cp -R $SRC/bub/brain $HOME_DIR/
+for f in $SRC/bub/*(.); do
   [[ ${f:t} == (guide.md|scope.md|tools.txt) && -e $HOME_DIR/${f:t} ]] && ! cmp -s $f $HOME_DIR/${f:t} && { cp $f $HOME_DIR/${f:t}.new; print "     kept your ${f:t}; the new one is ${f:t}.new"; continue }
   cp $f $HOME_DIR/
 done
 cp $SRC/uninstall.sh $HOME_DIR/
-[[ -n $NEW ]] && print -r -- $NEW > $CONF
 
+python3 -c "import sys; sys.path.insert(0, '$HOME_DIR'); import brain; sys.exit(not brain.program())" || stop "Your Ollama does not bring llama-server along. Run:  brew install llama.cpp   then start this again."
 print "3/4  Indexing this Mac (names only, never file contents, and it stays here)"
 ( source $HOME_DIR/bub.zsh 2>/dev/null; python3 $TH_DIR/index.py --talk; python3 $TH_DIR/helper.py warm - "" ) || stop "The index could not be built."
 

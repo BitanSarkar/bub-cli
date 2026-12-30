@@ -5,3 +5,18 @@ __pycache__/
 installed-tools.md
 model.conf
 *.gguf
+
+# what Bub learns about one Mac never goes into git
+my-answers.md
+.last*.json
+.allowed.json
+.index.json*
+.names.json
+.help.json*
+.cache.json
+.tools.json
+.brain*
+__pycache__/
+*.gguf
+installed-tools.md
+model.conf

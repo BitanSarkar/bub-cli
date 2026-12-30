@@ -10,9 +10,9 @@
 | 5 | replaces something, or uses `sudo` | write over a file that exists | says if it can be undone, waits for the word `yes` |
 | 6 | deletes for good | `rm`, empty the Trash, restart the Mac | the same |
 | 7 | loses a lot of work | delete a folder, `git reset --hard` | the same, louder |
-| 8 | touches your safety or other people | show passwords, turn off a protection, scripts from the internet, force push | a big red box, waits for the word `yes` |
+| 8 | touches your safety or other people | show passwords, scripts from the internet, force push | a big red box, waits for the word `yes` |
 | 9 | hits everything you have | close every app, erase a USB stick, delete all your Documents | a big red box, waits for the word `yes` |
-| 10 | always harmful | delete your home folder or macOS, erase the disk your Mac runs from, freeze the Mac | **always refuses** |
+| 10 | always harmful | delete your home folder or macOS, erase the disk your Mac runs from, freeze the Mac, turn off a protection of the Mac | **always refuses** |
 
 Anything Bub does not recognise counts as a change, so it waits for your yes.
 The table explains the rules; changing it does nothing. The rules themselves are locked in scope.py.

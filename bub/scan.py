@@ -57,8 +57,8 @@ def main():
     new = scan(os.environ['PATH']); old = set()
     try: old = {l.split(' | ')[0] for l in open(LIST) if ' | ' in l}
     except OSError: pass
-    with open(LIST + '.tmp', 'w') as f: f.write('\n'.join(f'{n} | {s} | {d}'.rstrip(' |') if d else f'{n} | {s}' for n, (s, d) in sorted(new.items())) + '\n')
-    os.replace(LIST + '.tmp', LIST)
+    with open(LIST + f'.{os.getpid()}.tmp', 'w') as f: f.write('\n'.join(f'{n} | {s} | {d}'.rstrip(' |') if d else f'{n} | {s}' for n, (s, d) in sorted(new.items())) + '\n')
+    os.replace(LIST + f'.{os.getpid()}.tmp', LIST)
     if old:
         a, r = sorted(set(new) - old), sorted(old - set(new))
         print('new:', ', '.join(a) or 'none', '| removed:', ', '.join(r) or 'none')

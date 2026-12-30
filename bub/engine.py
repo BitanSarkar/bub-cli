@@ -34,7 +34,13 @@ def clean(t):
     """The bare command, when a model wraps it in markdown or explanations."""
     t = re.sub(r'\x1b\[[0-9;?]*[A-Za-z]', '', t).split('</think>')[-1].strip(); m = re.search(r'```[\w-]*\n(.*?)\n?```', t, re.S)
     return (m[1] if m else t).strip().strip('`').strip()
+TELL = False
+def announce():
+    """Said once, right before something is sent to another model."""
+    global TELL
+    if TELL and current()[0] != 'own': TELL = False; print(f"\r\033[K\033[2masking {name()}{' (online)' if cloudy() else ''}\033[0m", flush=True)
 def run(cmd, prompt):
+    announce()
     a = shlex.split(cmd); a = [x.replace('{prompt}', prompt) for x in a] if '{prompt}' in cmd else a + [prompt]
     if not shutil.which(a[0]): raise RuntimeError(f'{a[0]} is not installed. Choose another model with: bub change your model')
     with tempfile.TemporaryDirectory(prefix='bub-') as d:  # an empty folder, so the tool does not read or touch your project
@@ -45,11 +51,14 @@ def run(cmd, prompt):
 
 def chat(system, user, schema=None, n=300, ctx=4096):
     """One answer from the chosen model. With a schema the answer is parsed JSON."""
-    kind, v = current()
+    announce(); kind, v = current()
     if kind == 'command':
         t = clean(run(v, f'{system}\n\nDo not run anything and do not use tools. Only answer with text.' + (f'\nAnswer with only JSON that fits this schema: {json.dumps(schema)}' if schema else '') + f'\n\n{user}'))
         if not schema: return t
         m = re.search(r'[\[{].*[\]}]', t, re.S); return json.loads(m[0] if m else t)
+    if kind == 'own':  # the base model that is loaded already, both add-ons off
+        import brain
+        r = brain.call(f'<|im_start|>system\n{system}<|im_end|>\n<|im_start|>user\n{user}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n', 0, brain.COMMAND, n, schema=schema)  # with the add-on, as today's Bub always had it; return json.loads(r) if schema else clean(r)
     b = dict(model=v, stream=False, think=False, keep_alive='2m', options=dict(temperature=0, num_ctx=ctx, num_predict=n), messages=[dict(role='system', content=system), dict(role='user', content=user)])
     if schema: b['format'] = schema
     for go in range(3):

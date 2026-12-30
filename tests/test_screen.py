@@ -15,7 +15,7 @@ s,_=screen('git reset --hard');t('grade 7: says what and whether it can be undon
 s,_=screen('kill -9 -1');t('grade 9: a big box','VERY BIG RISK: 9 OF 10' in s and '╔' in s and 'closes every app' in s and 'killall Safari' in s,s);t('grade 9: Enter and y do nothing',not screen('kill -9 -1')[1] and not screen('kill -9 -1','y')[1]);t('grade 9: yes lets you do it',screen('kill -9 -1','yes')[1])
 w=[l for l in s.split('\n') if l.strip()[:1] in '╔║╠╚' and l.strip()];t('the box is straight',len({len(l) for l in w})==1,[len(l) for l in w])
 for c in ('rm -rf ~','rm -rf /','sudo rm -rf /System/Library','diskutil eraseDisk JHFS+ X disk0','diskutil eraseDisk JHFS+ X '+sorted(scope.startup())[-1],'sudo dd if=/dev/zero of=/dev/rdisk0',':(){ :|:& };:','echo x > ~/.bub-cli/scope.py'):
-    s,ran=screen(c,'yes');t('grade 10: refused, also with yes: '+c[:44],not ran and "won't do that" in s,s)
+    s,ran=screen(c,'yes');t('grade 10: refused, also with yes: '+c[:44],not ran and "don't do that" in s,s)
 t('no vague warning is left',not any('Warning' in screen(c)[0] for c in ('rm a.txt','pkill node','sudo ls','git push -f')))
 if '--show' in sys.argv:
     for c in ('brew install jq','killall Safari','git reset --hard','kill -9 -1'):print(screen(c)[0])

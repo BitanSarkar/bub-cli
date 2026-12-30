@@ -1,2 +1,6 @@
-# Where install.sh downloads Bub's own model from (5.8 GB).
-hf.co/Bitan/bub-cli-9b-GGUF:Q4_K_M
+# What Bub's one model is made of. It is loaded once; the add-on is switched on for commands and off for the check of harmful requests.
+# base model for Ollama (5.7 GB)
+hf.co/unsloth/Qwen3.5-9B-GGUF:Q4_K_M
+# add-on (401 MB) and its checksum
+https://huggingface.co/Bitan/bub-cli-9b-GGUF/resolve/main/bub-command-lora-f16.gguf
+980c3cc6df368b64aa2368b5cdb517aeca9ac64c11c6b0488ab4b922e200b3bf

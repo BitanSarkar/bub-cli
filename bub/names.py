@@ -35,8 +35,8 @@ def index(fresh=5):
     except (OSError, ValueError):
         rows = build()
         try:
-            with open(STORE + '.tmp', 'w') as f: json.dump(rows, f)
-            os.chmod(STORE + '.tmp', 0o600); os.replace(STORE + '.tmp', STORE)
+            with open(STORE + f'.{os.getpid()}.tmp', 'w') as f: json.dump(rows, f)
+            os.chmod(STORE + f'.{os.getpid()}.tmp', 0o600); os.replace(STORE + f'.{os.getpid()}.tmp', STORE)
         except OSError: pass
     _mem = {}
     for p, is_dir in rows:
@@ -87,3 +87,30 @@ def full(v, step, want_dir=None):
         n, w, got = phrase(words[i:], want_dir)
         if n > 1 and norm(v) in norm(w) and len(w) > len(best): best = w
     return best
+
+def near(request, most=4):
+    """Folders and apps on this Mac whose names appear in the request, so that the model knows them. Names only."""
+    low = ' ' + norm(request) + ' '; here = {x.lower() for x in os.listdir('.')}; out = []; w = low.split()
+    try: ix = index(3 * 3600)
+    except Exception: ix = {}
+    for n in (3, 2, 1):
+        for k in range(len(w) - n + 1):
+            b = ' '.join(w[k:k + n])
+            if len(b) > 3: out += [p for p, d in ix.get(b, []) if d and os.path.basename(p).lower() not in here]
+    out = sorted(set(out), key=lambda p: (p.count('/'), p))[:most]; line = []
+    if out: line.append('Folders of yours with such a name: ' + ', '.join(short(p) for p in out))
+    try: apps = [l[4:].split(' | ')[0].strip() for l in open(os.environ.get('TH_TOOLS', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'installed-tools.md'))) if l.startswith('app:')]
+    except OSError: apps = []
+    a = [x for x in dict.fromkeys(apps) if len(norm(x)) > 2 and f' {norm(x)} ' in low][:3]
+    if a: line.append('Apps on this Mac: ' + ', '.join(a))
+    return '\n'.join(line)
+
+def other_app(cmd, request):
+    """An app was named on purpose, but the command opens the thing with something else."""
+    low = ' ' + norm(request) + ' '
+    try: apps = {l[4:].split(' | ')[0].strip() for l in open(os.environ.get('TH_TOOLS', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'installed-tools.md'))) if l.startswith('app:')}
+    except OSError: return ''
+    for a in sorted(apps, key=len, reverse=True):
+        n = norm(a)
+        if len(n) > 3 and re.search(rf' (?:in|with|using|specifically in) (?:the )?{re.escape(n)} ', low) and re.search(r' (?:open|edit|show|view|play|launch) ', low) and n not in norm(cmd): return f'they want it in the app {a}: open -a "{a}" FILE'
+    return ''

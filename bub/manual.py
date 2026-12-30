@@ -15,7 +15,7 @@ def tools():
         stale = any(os.path.getmtime(d) > made for d in dirs)
     except OSError: stale = True
     if stale and not os.environ.get('TH_NOSCAN'):  # something was installed or removed since the list was made
-        try: subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scan.py')], stdout=subprocess.DEVNULL, timeout=90)
+        try: subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scan.py')], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90, start_new_session=True)
         except (OSError, subprocess.TimeoutExpired): pass
     res = {}
     try:

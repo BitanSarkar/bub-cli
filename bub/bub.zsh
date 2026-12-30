@@ -1,5 +1,9 @@
 # bub-cli. Type:  bub what you want   then press Enter.
 #   fix what you expected     try the last request again
+#   better                    see Bub's ideas for the last request, take another one or change it
+#   mine                      what you taught Bub
+#   bub learn X use Y         teach Bub       bub forget X
+#   bub forbid X              an app, tool, folder or file Bub must never use       bub allow X
 #   learn [description]       save what you just ran to the guide
 #   guide                     open the guide to edit it
 #   What Bub may do: scope.md. Looks run alone, changes wait for your yes.
@@ -8,7 +12,6 @@ export TH_GUIDE=$TH_DIR/guide.md TH_TOPICS=$TH_DIR/topics.md TH_TOOLS=$TH_DIR/in
 
 _th_run() {  # mode, text
   local f=$(mktemp) rc
-  print -P "%F{8}thinking...%f"
   python3 $TH_DIR/helper.py $1 $f "$2"; rc=$?
   _th_result $rc $f 0
   rm -f $f
@@ -63,16 +66,19 @@ _th_install() {  # file of: command <tab> check
 }
 typeset -ga _TH_NAMES=(${=${(L)BUB_NAME:-bub}//[^a-z0-9 ]/})  # set BUB_NAME before loading this file to use another word, or several
 typeset -gx BUB_NAME="$_TH_NAMES"
-unalias fix learn guide $_TH_NAMES 2>/dev/null
+unalias fix better mine learn guide $_TH_NAMES 2>/dev/null
 _th_ask() {  # the Enter key puts your words in _TH_REQ first, so quotes and ? are safe
   [[ -n $_TH_ASKED ]] || { print "Tell me what you want, like:  $_TH_NAMES[1] show my biggest files"; return 1 }
   _TH_ASKED=; _th_run plan "$_TH_REQ"
 }
 for _th_n in $_TH_NAMES; do functions[$_th_n]=$functions[_th_ask]; done; unset _th_n
 fix() { _th_run fix "$*" }
+better() { _th_run better "" }            # the ideas of your last request: take another one, change it, or ask for more
+mine() { python3 $TH_DIR/helper.py plan /dev/null mine; [[ -f $TH_DIR/my-answers.md ]] && print -P "  %F{8}To change them by hand: open -t ${TH_DIR/#$HOME/~}/my-answers.md%f" }
 guide() { open -t $TH_GUIDE }
-learn() {
+learn() {                                   # learn X use Y: teach Bub.  learn alone: the command you just ran, for your last sentence
   local st=$?
+  [[ "$*" == *' use '* || "$*" == *' => '* ]] && { _th_run plan "learn $*"; return }
   local cmd=${_TH_PLAN:-$(fc -ln -1)} head=${*:-$_TH_REQ}
   [[ $_TH_PLAN == failed || ( -z $_TH_PLAN && $st != 0 ) ]] && { print "Not saved: the last command did not succeed."; return 1 }
   [[ -z $head || -z $cmd ]] && { print "Nothing to save yet."; return 1 }

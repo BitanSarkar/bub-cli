@@ -42,7 +42,7 @@ def ports(req):
     """Open ports as a short table with only the columns that were asked for, and no repeated lines."""
     low = req.lower()
     if not PORTS.search(req) or re.search(r'\d|\b(kill|stop|close|free|forward|block|allow|scan|router|firewall|usb|docker|container|remote|website|server)\b|\.\w|^(?:please |can you )*open (?:the |a |up )*port\b', low): return None
-    cols = [c for c, rx in (('port', r'port'), ('pid', r'\bpids?\b|process id'), ('command', r'command|program|process(?!es)?(?! id)|\bapps?\b|\bnames?\b|\bwho\b|\bwhat\b'), ('user', r'\buser\b|owner'), ('address', r'address|\bip\b|interface')) if re.search(rx, low)]
+    cols = [c for c, rx in (('port', r'port'), ('pid', r'\bpids?\b|process id'), ('command', r'command|program|process(?!es)?(?! id)|\bapps?\b|\bnames?\b|\bwho\b|\bwhat\b'), ('user', r'\buser\b|owner'), ('address', r'address|\bips?\b|interface')) if re.search(rx, low)]
     if not re.search(r'\b(just|only)\b|that\'?s it', low): cols = [c for c in ('port', 'pid', 'command', 'user', 'address') if c in cols or c in ('port', 'pid', 'command')]
     wide = dict(port=('%-7s', 'p'), pid=('%-7s', '$2'), command=('%-28s', 'c'), user=('%-16s', '$3'), address=('%-16s', 'a')); f = ' '.join(wide[c][0] for c in cols)
     return f"""lsof -nP +c 0 -iTCP -sTCP:LISTEN | awk 'NR==1 {{printf "{f}\\n", {', '.join('"' + c.upper() + '"' for c in cols)}; next}} {{p=$9; sub(/.*:/, "", p); a=$9; sub(/:[^:]*$/, "", a); c=$1; gsub(/\\\\x20/, " ", c); l=sprintf("{f}", {', '.join(wide[c][1] for c in cols)}); if (!(l in seen)) {{seen[l]=1; print l}}}}' | sort -n"""
@@ -266,9 +266,9 @@ def finish(steps, req, out, show, retry=None, tries=0):
             if re.match(rf'(find|du) .*{DATA}', c): say(f'{D}searching the whole Mac, about 30 to 60 seconds{X}')
             ok, bad = looked(c, req)
             if not ok:
-                if tries < 1 and retry:
+                if tries < 2 and retry:
                     say(f'{D}That did not work ({bad[:120]}). Trying another way...{X}'); s2 = retry(c, bad)
-                    if s2 and [x for s in s2 for x in s['cmds']] != cmds: return finish(s2, req, out, show, None, tries + 1)
+                    if s2 and [x for s in s2 for x in s['cmds']] != cmds: return finish(s2, req, out, show, retry, tries + 1)
                 say(f"{R}\u25cf I couldn't do this one.{X} The command stopped with: {bad}\n  {D}Try saying it another way, or name the exact file or folder.{X}"); return 1
         open(out, 'w').write('\n'.join(cmds) + '\n'); return 16
     if all(l in ('look', 'go') for l in levels) and all(s['source'] == 'guide' for s in steps):
