@@ -58,7 +58,8 @@ def chat(system, user, schema=None, n=300, ctx=4096):
         m = re.search(r'[\[{].*[\]}]', t, re.S); return json.loads(m[0] if m else t)
     if kind == 'own':  # the base model that is loaded already, both add-ons off
         import brain
-        r = brain.call(f'<|im_start|>system\n{system}<|im_end|>\n<|im_start|>user\n{user}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n', 0, brain.COMMAND, n, schema=schema)  # with the add-on, as today's Bub always had it; return json.loads(r) if schema else clean(r)
+        r = brain.call(f'<|im_start|>system\n{system}<|im_end|>\n<|im_start|>user\n{user}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n', 0, brain.COMMAND, n, schema=schema)  # with the add-on, as today's Bub always had it
+        return json.loads(r) if schema else clean(r)
     b = dict(model=v, stream=False, think=False, keep_alive='2m', options=dict(temperature=0, num_ctx=ctx, num_predict=n), messages=[dict(role='system', content=system), dict(role='user', content=user)])
     if schema: b['format'] = schema
     for go in range(3):

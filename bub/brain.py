@@ -47,10 +47,19 @@ def fixed(head, slot, add=None):
     if seen.get(str(slot)) == head: return
     touch(); http('/completion', dict(prompt=head, temperature=0, n_predict=0, seed=1, id_slot=slot, cache_prompt=True, lora=lora(add))); seen[str(slot)] = head
     with open(W, 'w') as f: json.dump(seen, f)
+READ = {}  # what this run has sent last, for each slot
+def pause(prompt, slot, add):
+    """Drafts for one request start with the same folders and manual. The model can only go back to a place where it once stopped, so it stops before the manual and before the request; the next draft goes on from there. It sees the same text as before."""
+    old = READ.get(slot, ''); READ[slot] = prompt; end = prompt.rfind('\nRequest: ')
+    for k in (prompt.find('\nHelp of ', 0, max(end, 0)), end):
+        if k < 300 or old[:k] == prompt[:k] and old[k:k + 9] == prompt[k:k + 9]: continue
+        try: http('/completion', dict(prompt=prompt[:k], temperature=0, n_predict=0, seed=1, id_slot=slot, cache_prompt=True, lora=lora(add)))
+        except OSError: return  # only slower then
 def call(prompt, slot, add=None, n=200, stop=(END,), schema=None, warm=0, seed=1):
     b = dict(prompt=prompt, temperature=warm, n_predict=n, stop=list(stop), seed=seed, id_slot=slot, cache_prompt=True, lora=lora(add))
     if schema: b['json_schema'] = schema
     touch()
+    if slot == 1: pause(prompt, slot, add)
     try: r = http('/completion', b)['content']
     except OSError: up(); r = http('/completion', b)['content']  # it had stopped in the meantime
     touch(); return r

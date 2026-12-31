@@ -50,7 +50,7 @@ You see every different idea Bub had, and which one it chose. A number takes ano
 The base model is loaded once by `llama-server`. The add-on is a LoRA of 401 MB that is switched per question by its scale. With the add-on the model knows Mac commands better, without it it judges a sentence more soberly. A second big model would not fit into 16 GB.
 
 - Temperature is 0: the same question gives the same answer. Only `m` uses 0.6, 0.9 and 1.2.
-- Three places in the model's memory keep what does not change, such as the instructions of the first door, so they are read only once.
+- Three places in the model's memory keep what does not change, such as the instructions of the first door, so they are read only once. All drafts for one request share your folders and the manual, and those are read once as well.
 - Bub starts the model at the first question, does not load it when macOS reports a shortage of memory, and stops it after 3 quiet minutes.
 
 ## Another model
