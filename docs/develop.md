@@ -24,6 +24,7 @@
 ```
 cd ~/.bub-cli/source            # the code; change it in bub/
 for t in tests/test_*.py; do python3 $t | tail -1; done
+zsh -f tests/test_install.sh     # the installer as on an empty Mac, downloads are pretended
 ./install.sh --yes              # take it over
 ```
 The tests need no model and run nothing dangerous: 118 risk rules, the sandbox, the screen, warnings, folders and counting.

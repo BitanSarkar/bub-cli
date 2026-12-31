@@ -17,8 +17,15 @@ fi
 curl -s -m 3 localhost:11434/api/version >/dev/null || { ollama serve &>/dev/null &!; for i in {1..40}; do sleep .3; curl -s -m 1 localhost:11434/api/version >/dev/null && break; done }
 
 print "1/4  Models"
+fetch() {  # a broken download continues where it was
+  local i; for i in {1..5}; do
+    ollama pull $1 && return 0
+    (( i < 5 )) && { print "     The download stopped. It goes on in 5 seconds (try $((i + 1)) of 5)."; sleep ${BUB_WAIT:-5} }
+  done
+  print "     If the message above says that Ollama is too old:  brew upgrade ollama   (or update the Ollama app), then restart Ollama."; return 1
+}
 has() { ollama list 2>/dev/null | awk 'NR>1 {print $1}' | grep -qx "$1\(:latest\)\{0,1\}" }
-has nomic-embed-text || { ask "     Download nomic-embed-text (274 MB)? Bub uses it to find matches in its guide." && ollama pull nomic-embed-text || stop "Stopped. Bub needs this model." }
+has nomic-embed-text || { ask "     Download nomic-embed-text (274 MB)? Bub uses it to find matches in its guide." && fetch nomic-embed-text || stop "Stopped. Bub needs this model." }
 PARTS=(${(f)"$(grep -vE '^[[:space:]]*(#|$)' $SRC/model.txt)"}); BASE=qwen3.5-9b-plain; ADD=$HOME_DIR/brain/adapters/lora2-f16.gguf
 if ! has $BASE; then
   (( $(df -k $HOME | awk 'END {print $4}') > 9000000 )) || stop "Bub's model needs 7 GB and there is not enough free space."
@@ -45,7 +52,7 @@ print "3/4  Indexing this Mac (names only, never file contents, and it stays her
 ( source $HOME_DIR/bub.zsh 2>/dev/null; python3 $TH_DIR/index.py --talk; python3 $TH_DIR/helper.py warm - "" ) || stop "The index could not be built."
 
 print "4/4  Your terminal"
-if ! grep -qsF 'bub-cli/bub.zsh' $RC; then
+if ! grep -qsF "${HOME_DIR:t}/bub.zsh" $RC; then
   LINE="[[ -f ${HOME_DIR/#$HOME/~}/bub.zsh ]] && source ${HOME_DIR/#$HOME/~}/bub.zsh"
   if ask "     Add one line to ${RC/#$HOME/~} so Bub is in every new tab?"; then print -r -- $'\n# bub-cli\n'"$LINE" >> $RC; else print "     To use Bub in a tab, run:  source ${HOME_DIR/#$HOME/~}/bub.zsh"; fi
 fi

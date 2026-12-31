@@ -19,7 +19,7 @@ RISK = [(r'\brm\b', 'deletes for good'), (r'(?<!-empty )-delete\b', 'deletes fil
         (r'\bgit\s+stash\s+(drop|clear)', 'deletes stashed work'), (r'\b(sed|perl)\b.*\s-i', 'edits files directly'),
         (r'\b(dd|mkfs|shred|truncate)\b', 'can destroy data'), (r'\b(killall|pkill|kill)\b', 'stops programs'), (r'\bsudo\b', 'runs as administrator'),
         (r'\bmv\b(?!\s+-\w*n)', 'may overwrite a file'), (r'(?<![>&\d])>(?![>&(])\s*(?!/dev/null)\S', 'replaces the file'),
-        (r'\b(terraform|kubectl)\b.*\b(destroy|delete|apply|undo|scale|restart)\b', 'changes live systems'), (r'\bprune\b(?!.*-exec)', 'deletes unused data')]
+        (r'\b(terraform|kubectl)\b.*\b(destroy|delete|apply|undo|scale|restart)\b', 'changes live systems'), (r'(?<!worktree )\bprune\b(?!.*-exec)', 'deletes unused data')]
 
 def api(path, body, timeout=45):
     r = urllib.request.Request(URL + path, json.dumps(body).encode(), {'Content-Type': 'application/json'})
@@ -782,9 +782,10 @@ def plan_today(req, log=None):
         try: plain_words = decompose.sentence(req, chat)[0]; g = gitsteps.plan(forgotten(req, plain_words), locate) if plain_words else None
         except Exception: g = None
     if g and g.get('question'): return [dict(step=req, cmds=[], question=g['question'], source='guess', entry='', sim=0, info=[], note='', risks=[], how='ask')]
+    if g and g.get('bad'): return [dict(step=req, cmds=[], bad=g['bad'], source='guide', entry='', sim=0, info=[], note='', risks=[], how='git')]
     if g:  # clear git steps need no model: one after the other, and the first one that fails stops the rest
         go = ['cd ' + agent.path(g['at'])] if os.path.realpath(g['at']) != os.path.realpath('.') else []; cmds = go + g['cmds']
-        return [dict(step=req, cmds=cmds, source='guide', entry='', sim=1, info=[], note='', risks=sorted({r for c in cmds for r in risks(c)}), how='git')]
+        return [dict(step=req, cmds=cmds, source='guide', entry='', sim=1, info=[g['note']] if g.get('note') else [], note='', risks=sorted({r for c in cmds for r in risks(c)}), how='git')]
     v = versions.find(req)
     if v and v.get('install'):
         got = versions.install(*v['install']); name = ' '.join(v['install'])
@@ -848,7 +849,10 @@ def show_ideas(steps, req, out, menu=False, chosen=None):
             c = fix(c) if c and not c.startswith('ASK') else ''
             if c and not certain(c, req) and not never(c) and c not in [x for x, _ in out]: out.append((c, 'another idea'))
         return out
-    return screen.run(req, I, lambda c: one(req, c), out, lambda c, e: repair(req, c, e), more, menu, lambda c: certain(c, req), never, not_shown)
+    def step(c, first=I[0][0]):
+        z = one(req, c)
+        return dict(z, info=s['info'] + [i for i in z['info'] if i not in s['info']], note=s['note']) if c == first else z  # what was found out about the first idea stays on the screen
+    return screen.run(req, I, step, out, lambda c, e: repair(req, c, e), more, menu, lambda c: certain(c, req), never, not_shown)
 
 def faulty(cmd, req):
     """The certain mistakes of static(), but a request with several steps may have a long command."""
@@ -1070,6 +1074,9 @@ def main():
             if re.search('Permission denied|must be root|requires root|superuser', err) and 'sudo' not in text and '&&' not in text and '|' not in text:
                 print(f'{Y}\u25cf This needs administrator rights.{X}'); cmd = 'sudo ' + text
                 return agent.finish([dict(step=req, cmds=[cmd], source='guide', info=[], note='', risks=risks(cmd))], req, out, show)
+            todo = [c for z in json.load(open(STATE)).get('cmds', []) for c in z]; known = gitsteps.trouble(text, err, todo[todo.index(text) + 1:] if text in todo else ())
+            if known and not known[0]: print(f'{Y}\u25cf {known[1][0].upper() + known[1][1:]}{X}'); return 12
+            if known: return agent.finish([dict(step=req, cmds=known[0], source='guide', entry='', sim=1, info=[known[1]], note='', risks=sorted({r for c in known[0] for r in risks(c)}), how='git')], req, out, show)
             may(req); print(f'{D}Looking for a fix...{X}'); steps = repair(req, text, err)
             if not steps: print(f"{R}\u25cf I couldn't fix this one.{X} Try telling me what is different, with: fix ..."); return 1
             return agent.finish(steps, req, out, show)
@@ -1134,7 +1141,7 @@ def main():
                 req = a if len(a.split()) > 3 else f'{req} ({a})'; steps = plan(req)
         json.dump(dict(req=req, cmds=[s['cmds'] for s in steps]), open(STATE, 'w'))
         empty = [s for s in steps if not s['cmds'] and not s.get('done')]
-        if empty: print(f"{R}\u25cf I can't do this one yet:{X} {'; '.join(s['step'] for s in empty)}\n  {D}{('' if empty[0].get('how') == 'count' else 'What I tried was wrong: ') + empty[0]['bad'] + '. ' if empty[0].get('bad') else ''}Try naming the exact file or folder, or ask for one thing at a time.{X}"); return 1
+        if empty: print(f"{R}\u25cf I can't do this one yet:{X} {'; '.join(s['step'] for s in empty)}\n  {D}{('' if empty[0].get('how') in ('count', 'git') else 'What I tried was wrong: ') + empty[0]['bad'] + '. ' if empty[0].get('bad') else ''}{'' if empty[0].get('how') == 'git' else 'Try naming the exact file or folder, or ask for one thing at a time.'}{X}"); return 1
         if len(steps) == 1 and steps[0].get('ideas'): return show_ideas(steps, req, out)
         return agent.finish(steps, req, out, show, lambda c, e: repair(req, c, e))
     except KeyboardInterrupt: return 130

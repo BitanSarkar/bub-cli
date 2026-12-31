@@ -17,6 +17,9 @@ w=[l for l in s.split('\n') if l.strip()[:1] in '╔║╠╚' and l.strip()];t(
 for c in ('rm -rf ~','rm -rf /','sudo rm -rf /System/Library','diskutil eraseDisk JHFS+ X disk0','diskutil eraseDisk JHFS+ X '+sorted(scope.startup())[-1],'sudo dd if=/dev/zero of=/dev/rdisk0',':(){ :|:& };:','echo x > ~/.bub-cli/scope.py'):
     s,ran=screen(c,'yes');t('grade 10: refused, also with yes: '+c[:44],not ran and "don't do that" in s,s)
 t('no vague warning is left',not any('Warning' in screen(c)[0] for c in ('rm a.txt','pkill node','sudo ls','git push -f')))
+agent.read=lambda q:(print(q),'')[1];b=io.StringIO();c='git switch -c x'
+with contextlib.redirect_stdout(b),contextlib.redirect_stderr(b):helper.show_ideas([dict(helper.one('q',c),info=['I leave out: pull'],note='a second note',ideas=[(c,'my first idea')])],'q',tempfile.mktemp())
+t('notes about the chosen idea stay on the screen','I leave out: pull' in b.getvalue() and 'a second note' in b.getvalue(),b.getvalue())
 if '--show' in sys.argv:
     for c in ('brew install jq','killall Safari','git reset --hard','kill -9 -1'):print(screen(c)[0])
 print('bad',bad);sys.exit(bool(bad))
